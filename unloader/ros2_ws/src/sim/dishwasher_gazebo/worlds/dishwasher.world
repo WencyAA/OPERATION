@@ -1,0 +1,52 @@
+<?xml version="1.0" ?>
+<sdf version="1.4">
+  <world name="default">
+
+    <gravity>0 0 -9.8</gravity>
+
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+
+    <include>
+      <uri>model://sun</uri>
+    </include>
+
+    <scene>
+      <shadows>0</shadows>
+    </scene>
+
+    <include>
+      <name>conveyor_belt</name>
+      <pose>0 0.35 0 0 0 3.14</pose>
+      <uri>model://conveyor_belt</uri>
+    </include>
+
+    <include>
+      <uri>model://arm_table</uri>
+      <name>table</name>
+      <pose>0.0 -0.84 0 0 0 0</pose>
+    </include>
+
+    <include>
+      <uri>model://rack</uri>
+      <name>rack</name>
+      <pose>0.0 0.25 0.76 0 0 1.57</pose>
+    </include>
+
+    <include>
+      <uri>model://ycb_024_bowl</uri>
+      <name>bowl</name>
+      <pose>0.0 0.0 0.82 3 0 0</pose>
+    </include>
+
+    <physics type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+      <!-- (2022-12-20) humble: change gravity from [0 0 -9.81] to [0 0 0] -->
+      <gravity>0 0 0</gravity>
+    </physics>
+
+  </world>
+</sdf>

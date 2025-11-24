@@ -1,0 +1,4 @@
+# pack-refs with: peeled fully-peeled sorted 
+0c255b3ad7c46c96334d62c9ddd9c37d9bd1ed4f refs/remotes/origin/base_cam
+cfc721605216f9b8186a30b4aca0ebcf9737cd97 refs/remotes/origin/foxglove
+a06723120d15186d53b2fd65c0a7e0e64e442b65 refs/remotes/origin/main

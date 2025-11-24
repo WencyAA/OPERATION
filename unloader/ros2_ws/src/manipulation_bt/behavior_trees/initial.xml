@@ -1,0 +1,16 @@
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <Sequence>
+      <InitializeMoveIt/>
+      <!-- Move to a hardcoded pose with error recovery -->
+      <RetryUntilSuccessful num_attempts="2">
+        <Fallback>
+          <MoveToInitialPosition/>
+          <ForceFailure>
+            <CleanError/>
+          </ForceFailure>
+        </Fallback>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+</root>

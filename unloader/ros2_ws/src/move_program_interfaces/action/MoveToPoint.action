@@ -1,0 +1,17 @@
+# ClickAndGo.action
+
+# Goal definition
+float32 x
+float32 y
+# the frame_id should be either
+# receivedVideo2 or receivedVideo3
+string frame_id
+
+---
+# Result definition
+bool success
+string message
+
+---
+# Feedback definition
+float32 progress

@@ -1,0 +1,10 @@
+# Goal
+---
+# Result
+geometry_msgs/PoseArray poses
+bool moving
+string class_id
+geometry_msgs/Pose bbox_pose
+geometry_msgs/Vector3 bbox_dimensions
+---
+# Feedback

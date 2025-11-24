@@ -1,0 +1,133 @@
+# this is the minimum height that gripper lifts up to first
+# before moving to any other way point to avoid running into drawers
+# or conveyor belt teeth
+min_intermediate_height: &min_height 300
+
+home_pose:
+  pos: [261.624664, 4.862902, *min_height]
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+right_intermediate_position:
+  pos:
+    - 33.803547
+    - -373.878906
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+left_intermediate_position:
+  pos:
+    - 33.803547 # TODO: this need to be positive
+    - 370.956757
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+left_bin_1:
+  pos:
+    - 55.316063
+    - 458.842834
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+left_bin_2:
+  pos:
+    - 70.320274
+    - 275.661133
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+left_bin_3:
+  pos:
+    - -328.430267
+    - 230.705307
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+right_bin_1:
+  pos:
+    - 55.316063
+    - -458.842834
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+right_bin_2:
+  pos:
+    - 70.320274
+    - -275.661133
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+right_bin_3:
+  pos:
+    - -328.430267
+    - -230.705307
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+right_bin_4:
+  pos:
+    - -319.328125
+    - -550.219971
+    - *min_height
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+center:
+  pos: [-364.142181,   22.734701,  *min_height]
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+jam_conveyor_pre_pick:
+  pos: [179.63826,    6.302813, *min_height]
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+jam_conveyor_pre_place:
+  pos: [441.58371,  -365.158813,  *min_height]
+  euler: [178.27387 ,   1.47084 ,  -1.092974]
+
+
+xarm_collision_sensitivity: 4
+
+
+# this is the minimum height that the robot reaches to on click and go
+min_move_to_height: 300
+
+xarm_config:
+  tcp_maxacc: 5000
+  position_gain: 3.0
+  orientation_gain: 3.0
+  alpha: 0.5
+  control_loop_rate: 50
+  verbose: true
+
+xarm_moveto_speed: 1200
+
+SUCTION_THRESHOLD: -300 # TODO: change this once pressure sensor is hooked up properly
+
+conveyor_offset_x_pixel: 0
+conveyor_offset_y_pixel: 0
+
+conveyor_offset_y_mm: 0
+conveyor_offset_x_mm: 0
+
+conveyor_speed: 30  # mm/sec
+
+# this is used for determining whether we want to add a home waypoint
+# when traversing between clicks in click and go
+# for example, if we are not going too far we don't want to retract
+# back to home pose before moving to the next goal
+min_angle_for_home_wp: 90 # deg
+
+
+# robot position should be clipped by the boundary to avoid over extending and reaching
+# singularity
+position_limits:
+  x: [-650, 650]
+  y: [-650, 650]
+  z: [0, 1000]
+
+orientation_limits:
+  roll: [-90, 270]
+  pitch: [-90, 90]
+  yaw: [-180, 180]
+
+
+# used for identifying whether image is moving or not in conveyor_motion_detector.py
+conveyor_motion_threshold: 3500

@@ -1,0 +1,51 @@
+# ---- Core streams -------------------------------------------------------
+enable_color: true
+enable_depth: true
+enable_infra1: false
+enable_infra2: false 
+
+# ---- Stream profiles ----------------------------------------------------
+pointcloud:
+  enable: false
+
+depth_module:
+  depth_profile: "640x480x30"
+  enable_auto_exposure: false
+  exposure: 1000
+  depth_format: "z16"
+rgb_camera:
+  color_profile: "640x480x30"
+  enable_auto_exposure: false
+  color_format: "bgr8"
+  exposure: 100
+
+# ---- Synchronization & alignment ---------------------------------------
+enable_sync:             true          # hw sync frameset
+align_depth:
+  enable:                true          # publish /aligned_depth_to_color
+
+# ---- Image transport / intra‑process ------------------------------------
+use_intra_process_comms: true          # zero‑copy for C++ subscribers
+
+# ---- QoS ----------------------------------------------------------------
+qos_overrides:
+  /camera/camera/aligned_depth_to_color/image_raw:
+    reliability: best_effort
+    history: keep_last
+    depth: 5
+  /camera/camera/color/image_raw:
+    reliability: best_effort
+    history: keep_last
+    depth: 5
+
+# ---- Optional post‑processing filters -----------------------------------
+decimation_filter.enable:  false
+spatial_filter.enable:     false
+temporal_filter.enable:    false
+
+# ---- Topic statistics (true FPS) ----------------------------------------
+statistics_publish_rate:   1.0          # 1 Hz msgs on /statistics
+
+# ---- Misc ---------------------------------------------------------------
+initial_reset:            false
+device_type:              ""            # auto‑detect

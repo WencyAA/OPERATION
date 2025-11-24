@@ -1,0 +1,56 @@
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <Sequence>
+      <!-- Initialize MoveIt planning scene with collision objects -->
+      <InitializeMoveIt/>
+      
+      <!-- Move to initial position with error recovery -->
+      <RetryUntilSuccessful num_attempts="1">
+        <Fallback>
+          <MoveToInitialPosition/>
+          <ForceFailure>
+            <CleanError/>
+          </ForceFailure>
+        </Fallback>
+      </RetryUntilSuccessful>
+      
+      <!-- Pre-pick pipeline with recovery: always Retreat after ServoPick attempt; on failure, go back to MoveToInitialPosition and retry -->
+      <RetryUntilSuccessful num_attempts="3">
+        <Fallback>
+          <Sequence>
+            <!-- Request grasp candidates and store in blackboard 'poses' and 'moving' -->
+            <RequestGrasps poses="{poses}" moving="{moving}" bbox_pose="{bbox_pose}" bbox_dimensions="{bbox_dimensions}"/>
+            
+            <!-- Move to pre-pick pose using the generated poses; output selected index to blackboard -->
+            <MoveToPrePickPose poses="{poses}" moving="{moving}" prompt_user="false" pose_index="{pose_index}" bbox_pose="{bbox_pose}" bbox_dimensions="{bbox_dimensions}"/>
+            
+            <!-- Trigger servo pick on the selected pose index and always Retreat afterwards -->
+            <Fallback>
+              <Sequence>
+                <ServoPick pose_index="{pose_index}" poses="{poses}"/>
+                <!-- Retreat after ServoPick success -->
+                <Retreat/>
+              </Sequence>
+              <!-- If ServoPick failed, still execute Retreat but propagate FAILURE to trigger recovery -->
+              <ForceFailure>
+                <Retreat/>
+              </ForceFailure>
+            </Fallback>
+          </Sequence>
+          
+          <!-- On failure, move back to initial position with error cleanup, then force failure to trigger retry -->
+          <ForceFailure>
+            <RetryUntilSuccessful num_attempts="1">
+              <Fallback>
+                <MoveToInitialPosition/>
+                <ForceFailure>
+                  <CleanError/>
+                </ForceFailure>
+              </Fallback>
+            </RetryUntilSuccessful>
+          </ForceFailure>
+        </Fallback>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+</root>

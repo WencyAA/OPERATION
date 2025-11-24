@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  ros:
+    image: unloading-prod:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        USERNAME: unloader
+    container_name: unloader
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - XAUTHORITY=/tmp/.docker.xauth
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - ROBOT_IP=192.168.1.201
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - $HOME/.Xauthority:/tmp/.docker.xauth:ro
+      - /dev:/dev
+      - ./ros2_ws:/ws:rw
+    devices:
+      - "/dev/bus/usb:/dev/bus/usb"
+      - "/dev/ttyACM0:/dev/ttyACM0"
+      - "/dev/input/js0:/dev/input/js0"
+      - "/dev/video0:/dev/video0"
+      - "/dev/video1:/dev/video1"
+      - "/dev/video2:/dev/video2"
+      - "/dev/video3:/dev/video3"
+      - "/dev/video4:/dev/video4"
+      - "/dev/video5:/dev/video5"
+      - "/dev/video6:/dev/video6"
+      - "/dev/video7:/dev/video7"
+      - "/dev/video8:/dev/video8"
+      - "/dev/video9:/dev/video9"
+      - "/dev/video10:/dev/video10"
+      - "/dev/video11:/dev/video11"
+      - "/dev/video12:/dev/video12"
+      - "/dev/video13:/dev/video13"
+      - "/dev/video14:/dev/video14"
+      - "/dev/video15:/dev/video15"
+      - "/dev/video16:/dev/video16"
+      - "/dev/video17:/dev/video17"
+      - "/dev/video18:/dev/video18"
+      - "/dev/video19:/dev/video19"
+    network_mode: host
+    tty: true
+    stdin_open: true
+    privileged: true
+    runtime: nvidia
+    user: "1000:1000"
+    restart: unless-stopped
+
+  rosbridge:
+    image: ros:humble
+    container_name: rosbridge
+    network_mode: host
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    command: >
+      bash -c "
+      source /opt/ros/humble/setup.bash &&
+      apt-get update -qq &&
+      apt-get install -y -qq ros-humble-rosbridge-server &&
+      ros2 launch rosbridge_server rosbridge_websocket_launch.xml
+      "
+    depends_on:
+      - ros
+    restart: unless-stopped

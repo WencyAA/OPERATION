@@ -1,0 +1,8 @@
+# Goal
+uint32 grasp_id
+---
+# Result
+bool success
+geometry_msgs/Pose attached_pose                      # the attached pose of link_tcp on the object
+---
+# Feedback

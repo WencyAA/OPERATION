@@ -1,0 +1,12 @@
+[submodule "ros2_ws/src/IFRA_ConveyorBelt"]
+	path = ros2_ws/src/sim/IFRA_ConveyorBelt
+	url = https://github.com/IFRA-Cranfield/IFRA_ConveyorBelt.git
+[submodule "ros2_ws/src/xarm_ros2"]
+	path = ros2_ws/src/xarm_ros2
+	url = https://github.com/xArm-Developer/xarm_ros2.git
+[submodule "ros2_ws/src/serial-ros2"]
+	path = ros2_ws/src/serial-ros2
+	url = https://github.com/RoverRobotics-forks/serial-ros2.git
+[submodule "ros2_ws/src/perception/grasp_tracker/third_party/foundationpose_cpp"]
+	path = ros2_ws/src/perception/grasp_tracker/third_party/foundationpose_cpp
+	url = https://github.com/zz990099/foundationpose_cpp

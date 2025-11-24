@@ -1,0 +1,9 @@
+dataset: "office-07-30"
+classes:
+  - "dishes"
+  - "bowl"
+  - "large_rectangle"
+  - "large_round"
+  - "medium_plate"
+  - "small_plate"
+img_size: 640

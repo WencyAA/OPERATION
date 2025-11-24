@@ -1,0 +1,7 @@
+# Goal (no additional fields needed)
+---
+# Result
+bool success
+---
+# Feedback
+string current_state

@@ -1,0 +1,70 @@
+services:
+  ros:
+    image: unloading-dev:latest
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile
+      args:
+        USERNAME: unloader
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - XAUTHORITY=/tmp/.docker.xauth
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - LIBGL_ALWAYS_INDIRECT=1
+      - ROBOT_IP=192.168.1.201
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - RMW_CYCLONEDDS_USE_SHM=1       # enable SHM transport
+      - RMW_CYCLONEDDS_SHM_LOG_LEVEL=warn  # optional, quieter logs
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - $HOME/.Xauthority:/tmp/.docker.xauth:ro
+      - ./ros2_ws/src:/ws/src
+      - ./ml_ws:/ml_ws
+      - /dev:/dev
+    devices:
+      - "/dev/bus/usb:/dev/bus/usb"
+      - "/dev/ttyACM0:/dev/ttyACM0"
+      - "/dev/input/js0:/dev/input/js0"
+      - "/dev/video0:/dev/video0"
+      - "/dev/video1:/dev/video1"
+      - "/dev/video2:/dev/video2"
+      - "/dev/video3:/dev/video3"
+      - "/dev/video4:/dev/video4"
+      - "/dev/video5:/dev/video5"
+      - "/dev/video6:/dev/video6"
+      - "/dev/video7:/dev/video7"
+      - "/dev/video8:/dev/video8"
+      - "/dev/video9:/dev/video9"
+      - "/dev/video10:/dev/video10"
+      - "/dev/video11:/dev/video11"
+      - "/dev/video12:/dev/video12"
+      - "/dev/video13:/dev/video13"
+      - "/dev/video14:/dev/video14"
+      - "/dev/video15:/dev/video15"
+      - "/dev/video16:/dev/video16"
+      - "/dev/video17:/dev/video17"
+      - "/dev/video18:/dev/video18"
+      - "/dev/video19:/dev/video19"
+    network_mode: host
+    tty: true
+    stdin_open: true
+    privileged: true
+
+    # ---- Real-time relevant bits ----
+    security_opt:
+      - seccomp:unconfined   # allow sched_setscheduler; drop if you keep privileged:true
+    ulimits:
+      rtprio: 99         # allow threads to get RT priority up to 99
+      memlock: -1        # allow locking memory (avoid page faults)
+      nice: -20          # (optional) allow negative nice values
+    shm_size: "2g"       # (optional) larger /dev/shm for CycloneDDS/ROS2
+    # ---------------------------------
+
+    # Keep GPU runtime
+    runtime: nvidia
+    gpus: all
+
+    # Run as your user
+    user: "1000:1000"

@@ -1,0 +1,7 @@
+# Request
+string prompt
+---
+# Result
+bool proceed
+---
+# Feedback (optional, empty)

@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>object_detection</name>
+  <version>0.1.0</version>
+  <description>Object detector node accelerated with TensorRT.</description>
+
+  <maintainer email="linda@intuitivemotion.ai">Linda Jiang</maintainer>
+  <license>Apache-2.0</license>
+
+  <!-- Build tools -->
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- Runtime & build dependencies -->
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>vision_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>ament_index_cpp</depend>
+
+  <build_depend>libopencv-dev</build_depend>
+  <exec_depend>libopencv-dev</exec_depend>
+
+
+  <!-- Linting (optional) -->
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

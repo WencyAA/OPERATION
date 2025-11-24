@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>move_program</name>
+  <version>0.0.0</version>
+  <description>TODO: Package description</description>
+  <maintainer email="ceciliaxiaoxiliu@gmail.com">cecilia</maintainer>
+  <license>TODO: License declaration</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+
+
+  <!-- Existing Build Dependencies -->
+  <build_depend>rclcpp</build_depend>
+  <build_depend>rclpy</build_depend>
+  <build_depend>moveit_ros_planning_interface</build_depend>
+  <build_depend>tf2</build_depend>
+  <build_depend>tf2_ros</build_depend>
+  <build_depend>geometry_msgs</build_depend>
+  <build_depend>tf2_geometry_msgs</build_depend>
+  <build_depend>std_srvs</build_depend>
+  <!--build_depend>xarm_api</build_depend-->
+  <build_depend>xarm_sdk</build_depend>
+  <build_depend>xarm_msgs</build_depend>
+  <build_depend>serial</build_depend>
+  <build_depend>realsense2_camera_msgs</build_depend>
+  <build_depend>move_program_interfaces</build_depend>
+
+
+  <!-- Existing Exec Dependencies -->
+  <exec_depend>rclcpp</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>moveit_ros_planning_interface</exec_depend>
+  <exec_depend>tf2</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>tf2_geometry_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>xarm_api</exec_depend>
+  <exec_depend>xarm_sdk</exec_depend>
+  <exec_depend>xarm_msgs</exec_depend>
+  <exec_depend>serial</exec_depend>
+  <exec_depend>realsense2_camera_msgs</exec_depend>
+  <exec_depend>move_program_interfaces</exec_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
+

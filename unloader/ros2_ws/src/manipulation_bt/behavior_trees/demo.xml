@@ -1,0 +1,80 @@
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <Sequence>
+      <!-- Initialize MoveIt planning scene with collision objects -->
+      <InitializeMoveIt/>
+      
+      <!-- Move to initial position with error recovery -->
+      <RetryUntilSuccessful num_attempts="999999999">
+        <SubTree ID="Reset"/>
+      </RetryUntilSuccessful>
+      
+      <!-- Pre-pick pipeline with recovery: always Retreat after ServoPick attempt; on failure, go back to MoveToInitialPosition and retry -->
+      <!-- Loop the pick-place cycle effectively forever by retrying a very large number of times -->
+      <RetryUntilSuccessful num_attempts="999999999">
+        <Fallback>
+          <Sequence>
+            <!-- Request grasp candidates and store in blackboard 'poses' and 'moving' -->
+            <RequestGrasps poses="{poses}" moving="{moving}" object_class="{object_class}" bbox_pose="{bbox_pose}" bbox_dimensions="{bbox_dimensions}" />
+            
+            <!-- Move to pre-pick pose using the generated poses; output selected index to blackboard -->
+            <MoveToPrePickPose poses="{poses}" moving="{moving}" prompt_user="false" pose_index="{pose_index}" bbox_pose="{bbox_pose}" bbox_dimensions="{bbox_dimensions}"/>
+            
+            <!-- Trigger servo pick on the selected pose index and always Retreat afterwards -->
+            <Fallback>
+              <Sequence>
+                <ServoPick pose_index="{pose_index}" poses="{poses}" attached_pose="{attached_pose}"/>
+                <!-- Run suction monitor in parallel while retreat then move-above-bin execute in sequence -->
+                <!-- <Parallel success_threshold="1" failure_threshold="1"> -->
+                  <Fallback>
+                    <Sequence>
+                      <ForceSuccess>
+                        <RetryUntilSuccessful num_attempts="2">
+                          <Retreat attached_pose="{attached_pose}" />
+                        </RetryUntilSuccessful>
+                      </ForceSuccess>
+                      <MoveToAboveBinPose object_class="{object_class}" place_counts="{place_counts}" attached_pose="{attached_pose}"/>
+                    </Sequence>
+                    <ForceFailure>
+                      <RetryUntilSuccessful num_attempts="3">
+                        <SubTree ID="Reset"/>
+                      </RetryUntilSuccessful>
+                    </ForceFailure>
+                  </Fallback>
+                 <!-- <MonitorSuction/> -->
+                <!-- </Parallel> -->
+                <!-- Descend into the bin for placement -->
+                <DescendToBin place_counts="{place_counts}" object_class="{object_class}"/>
+                <!-- After successful place, return to initial pose and force failure to loop -->
+                <ForceFailure>
+                  <RetryUntilSuccessful num_attempts="3">
+                    <SubTree ID="Reset"/>
+                  </RetryUntilSuccessful>
+                </ForceFailure>
+              </Sequence>
+            </Fallback>
+          </Sequence>
+          
+          <!-- On failure, move back to initial position with error cleanup, then force failure to trigger retry -->
+          <ForceFailure>
+            <RetryUntilSuccessful num_attempts="999999999">
+              <SubTree ID="Reset"/>
+            </RetryUntilSuccessful>
+          </ForceFailure>
+        </Fallback>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Reusable error handling subtree: attempt to move to initial twice, otherwise clean error -->
+  <BehaviorTree ID="Reset">
+    <Fallback>
+      <RetryUntilSuccessful num_attempts="2">
+        <MoveToInitialPosition/>
+      </RetryUntilSuccessful>
+      <ForceFailure>
+        <CleanError/>
+      </ForceFailure>
+    </Fallback>
+  </BehaviorTree>
+</root>

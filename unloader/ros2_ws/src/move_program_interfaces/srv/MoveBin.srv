@@ -1,0 +1,4 @@
+int32 bin_id
+---
+bool success
+string message
