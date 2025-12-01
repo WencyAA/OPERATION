@@ -1,18 +1,19 @@
 // src/api.js
 
- //API Configuration
- //Automatically switches between development and production URLs
- 
+/**
+ * API Configuration
+ * Automatically switches between development and production URLs
+ */
 
 const isDevelopment = import.meta.env.MODE === 'development';
 
 export const API_CONFIG = {
   BASE_URL: isDevelopment 
-    ? 'http://localhost:3001' 
+    ? 'http://localhost:5000'  // ✅ Changed from 3001 to 5000
     : (import.meta.env.VITE_API_URL || 'https://operators.intuitivemotion.ai'),
   
   WS_URL: isDevelopment 
-    ? 'ws://localhost:3001' 
+    ? 'ws://localhost:5000'  // ✅ Changed from 3001 to 5000
     : (import.meta.env.VITE_WS_URL || 'wss://operators.intuitivemotion.ai')
 };
 
