@@ -15,20 +15,20 @@ import {
   MessageSquare,
   Mail,
   Phone,
-  MapPin,
   Loader2,
   History,
   X,
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
+import { API_CONFIG, API_ENDPOINTS, buildUrl } from "../api";
 
 export function Help({ location }) {
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState("");
   const [ws, setWs] = useState(null);
   
-  //crete a unique clientId per location, stored in localStorage    
+  // Create a unique clientId per location, stored in localStorage    
   const [clientId] = useState(() => {
     const storageKey = `clientId_${location}`;
     const stored = localStorage.getItem(storageKey);
@@ -73,15 +73,19 @@ export function Help({ location }) {
     location3: "Chicago O'Hare Airport"
   };
 
-  // load chat history from backend
+  // Load chat history from backend
   const loadChatHistory = async () => {
     setIsLoadingHistory(true);
     try {
       console.log(`📥 Loading chat history for ${location} with clientId: ${clientId}`);
       
-      const response = await fetch(
-        `http://localhost:3001/api/chat/messages?clientId=${clientId}&location=${location}&limit=100`
-      );
+      const url = buildUrl(API_ENDPOINTS.CHAT_MESSAGES, {
+        clientId,
+        location,
+        limit: 100
+      });
+      
+      const response = await fetch(url);
       
       if (!response.ok) {
         throw new Error('Failed to load chat history');
@@ -114,7 +118,7 @@ export function Help({ location }) {
     }
   };
 
-  // initialize chat with welcome message
+  // Initialize chat with welcome message
   const initializeChat = () => {
     setMessages([{
       id: Date.now(),
@@ -130,10 +134,11 @@ export function Help({ location }) {
   // WebSocket connection
   useEffect(() => {
     const connectWebSocket = () => {
-      const websocket = new WebSocket('ws://localhost:3001');
+      console.log('🔌 Connecting to WebSocket:', API_CONFIG.WS_URL);
+      const websocket = new WebSocket(API_CONFIG.WS_URL);
       
       websocket.onopen = () => {
-        console.log('WebSocket connected');
+        console.log('✅ WebSocket connected');
         setIsConnected(true);
         setWs(websocket);
       };
@@ -141,15 +146,15 @@ export function Help({ location }) {
       websocket.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          console.log('Received WebSocket message:', data);
+          console.log('📨 Received WebSocket message:', data);
           
-          // only this location
+          // Only for this location
           if (data.location && data.location !== location) {
             console.log(`⏭️  Ignoring message from different location: ${data.location} (current: ${location})`);
             return;
           }
           
-          // only for this clientId or general messages
+          // Only for this clientId or general messages
           if (data.clientId && data.clientId !== clientId && data.clientId !== 'slack-support') {
             console.log(`⏭️  Ignoring message for different client: ${data.clientId} (current: ${clientId})`);
             return;
@@ -178,7 +183,7 @@ export function Help({ location }) {
       };
 
       websocket.onclose = () => {
-        console.log('WebSocket disconnected');
+        console.log('❌ WebSocket disconnected');
         setIsConnected(false);
         setWs(null);
         setTimeout(connectWebSocket, 3000);
@@ -199,7 +204,7 @@ export function Help({ location }) {
     };
   }, [location, clientId]);
 
-  // if location changes, reinitialize chat
+  // If location changes, reinitialize chat
   useEffect(() => {
     console.log(`🔄 Location changed to ${location}, reinitializing chat`);
     initializeChat();
@@ -232,7 +237,7 @@ export function Help({ location }) {
     try {
       console.log(`📤 Sending message to ${location} with clientId: ${clientId}`);
       
-      const response = await fetch('http://localhost:3001/api/chat/messages', {
+      const response = await fetch(API_ENDPOINTS.CHAT_MESSAGES, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -272,7 +277,6 @@ export function Help({ location }) {
 
   const handleViewHistory = async () => {
     setShowHistory(true);
-    // this is refrshing history each time
     await loadChatHistory();
   };
 
@@ -296,7 +300,6 @@ export function Help({ location }) {
       <div className="w-full px-4">
         <div className="flex items-center gap-3 mb-6">
           <h2 className="text-3xl">Help & Support</h2>
-          
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -371,8 +374,6 @@ export function Help({ location }) {
                 </div>
               </ScrollArea>
 
-              
-
               {/* Input Area */}
               <div className="p-6 border-t bg-white">
                 <div className="flex gap-3">
@@ -408,12 +409,8 @@ export function Help({ location }) {
                       <Mail className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                      <p className="text-lg text-gray-600">
-                        Email
-                      </p>
-                      <p className="text-xl">
-                        support@intuitivemotion.com
-                      </p>
+                      <p className="text-lg text-gray-600">Email</p>
+                      <p className="text-xl">support@intuitivemotion.com</p>
                     </div>
                   </div>
 
@@ -422,9 +419,7 @@ export function Help({ location }) {
                       <Phone className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                      <p className="text-lg text-gray-600">
-                        Phone
-                      </p>
+                      <p className="text-lg text-gray-600">Phone</p>
                       <p className="text-xl">
                         {location === 'location1' && '+1 (617) 123-4567'}
                         {location === 'location2' && '+1 (212) 123-4567'}
@@ -432,8 +427,6 @@ export function Help({ location }) {
                       </p>
                     </div>
                   </div>
-
-                 
                 </div>
               </CardContent>
             </Card>

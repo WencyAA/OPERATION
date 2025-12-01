@@ -6,8 +6,9 @@ import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Badge } from "./ui/badge";
-import { AlertTriangle, CheckCircle, Upload, X } from "lucide-react";
+import { AlertTriangle, Upload, X } from "lucide-react";
 import { toast } from "sonner";
+import { API_ENDPOINTS, buildUrl } from "../api";
 
 export function ReportError({ location }) {
   const [formData, setFormData] = useState({
@@ -26,7 +27,8 @@ export function ReportError({ location }) {
     const loadRecentReports = async () => {
       try {
         setLoading(true);
-        const response = await fetch('http://localhost:3001/api/error-reports?limit=5');
+        const url = buildUrl(API_ENDPOINTS.ERROR_REPORTS, { limit: 5 });
+        const response = await fetch(url);
         if (response.ok) {
           const data = await response.json();
           setRecentReports(data.reports || []);
@@ -74,7 +76,7 @@ export function ReportError({ location }) {
         });
       }
 
-      const response = await fetch('http://localhost:3001/api/error-reports', {
+      const response = await fetch(API_ENDPOINTS.ERROR_REPORTS, {
         method: 'POST',
         body: submitData
       });
@@ -194,7 +196,7 @@ export function ReportError({ location }) {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="priority" className="text-xl">  *</Label>
+                    <Label htmlFor="priority" className="text-xl">Priority *</Label>
                     <Select value={formData.priority} onValueChange={(value) => handleInputChange("priority", value)}>
                       <SelectTrigger className="h-12 text-lg">
                         <SelectValue placeholder="Select priority" className="text-lg" />
@@ -220,8 +222,6 @@ export function ReportError({ location }) {
                     className="flex-1 text-lg px-4 placeholder:text-lg"
                   />
                 </div>
-
-               
 
                 {/* File Attachments */}
                 <div className="space-y-2">
