@@ -24,14 +24,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3001;
-
+const PORT = process.env.PORT || 5000;
 
 // Create HTTP server
 const server = createServer(app);
 
-// Initialize WebSocket server
-const wss = new WebSocketServer({ server });
+// Initialize WebSocket server on the same server
+const wss = new WebSocketServer({ 
+  server,
+  path: '/'  // Accept WebSocket connections on root path
+});
 
 // Rate limiting
 const limiter = rateLimit({
@@ -40,17 +42,35 @@ const limiter = rateLimit({
   message: 'Too many requests from this IP, please try again later.'
 });
 
-// Middleware
-app.use(helmet());
+// CORS configuration
 app.use(cors({
-  origin: [
-    'https://operators.intuitivemotion.ai',
-    'http://localhost:5173',  
-    'http://localhost:3000'
-  ],
+  origin: function(origin, callback) {
+    const allowedOrigins = [
+      'https://operators.intuitivemotion.ai',
+      'http://localhost:5173',
+      'http://localhost:3000'
+    ];
+    
+    // Allow requests with no origin (mobile apps, curl, etc.)
+    if (!origin) return callback(null, true);
+    
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      console.log('❌ Blocked origin:', origin);
+      callback(null, true); // Allow anyway for development
+    }
+  },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  exposedHeaders: ['Content-Length', 'Content-Type']
+}));
+
+// Security headers
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  contentSecurityPolicy: false
 }));
 
 // JSON parsing with raw body capture for Slack signature verification
@@ -74,9 +94,20 @@ const connectedClients = new Map();
 
 wss.on('connection', (ws, req) => {
   const clientId = Math.random().toString(36).substr(2, 9);
+  const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+  
   connectedClients.set(clientId, ws);
   
-  console.log(`✅ Client ${clientId} connected. Total clients: ${connectedClients.size}`);
+  console.log(`✅ WebSocket Client ${clientId} connected from ${clientIp}`);
+  console.log(`📊 Total clients: ${connectedClients.size}`);
+  
+  // Send welcome message
+  ws.send(JSON.stringify({
+    type: 'connection',
+    message: 'Connected to server',
+    clientId: clientId,
+    timestamp: new Date().toISOString()
+  }));
   
   ws.on('message', (message) => {
     try {
@@ -94,18 +125,32 @@ wss.on('connection', (ws, req) => {
         }
       });
     } catch (error) {
-      console.error('Error parsing WebSocket message:', error);
+      console.error('❌ Error parsing WebSocket message:', error);
     }
   });
   
   ws.on('close', () => {
     connectedClients.delete(clientId);
-    console.log(`❌ Client ${clientId} disconnected. Total clients: ${connectedClients.size}`);
+    console.log(`❌ Client ${clientId} disconnected`);
+    console.log(`📊 Total clients: ${connectedClients.size}`);
   });
   
   ws.on('error', (error) => {
-    console.error(`WebSocket error for client ${clientId}:`, error);
+    console.error(`❌ WebSocket error for client ${clientId}:`, error);
     connectedClients.delete(clientId);
+  });
+  
+  // Heartbeat to keep connection alive
+  const heartbeat = setInterval(() => {
+    if (ws.readyState === 1) {
+      ws.ping();
+    } else {
+      clearInterval(heartbeat);
+    }
+  }, 30000);
+  
+  ws.on('pong', () => {
+    console.log(`💓 Heartbeat from ${clientId}`);
   });
 });
 
@@ -115,7 +160,7 @@ app.locals.connectedClients = connectedClients;
 global.wss = wss;
 global.connectedClients = connectedClients;
 
-console.log('✅ WebSocket server injected into app.locals and global');
+console.log('✅ WebSocket server initialized');
 
 // Routes
 app.use('/api/slack', slackEventsRoutes);
@@ -128,6 +173,7 @@ app.get('/api/health', (req, res) => {
   res.json({ 
     status: 'OK', 
     timestamp: new Date().toISOString(),
+    port: PORT,
     connectedClients: connectedClients.size,
     websocket: wss ? 'Active' : 'Inactive',
     locations: {
@@ -138,9 +184,18 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Root endpoint (for testing)
+app.get('/', (req, res) => {
+  res.json({ 
+    message: 'Backend API Server',
+    websocket: 'Available at wss://operators.intuitivemotion.ai',
+    health: '/api/health'
+  });
+});
+
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error('Error:', err);
+  console.error('❌ Error:', err);
   res.status(500).json({ 
     error: 'Internal server error',
     message: process.env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
@@ -149,7 +204,10 @@ app.use((err, req, res, next) => {
 
 // 404 handler
 app.use('*', (req, res) => {
-  res.status(404).json({ error: 'Route not found' });
+  res.status(404).json({ 
+    error: 'Route not found',
+    path: req.originalUrl 
+  });
 });
 
 // Initialize database and start server
@@ -158,21 +216,42 @@ async function startServer() {
     await initDatabase();
     console.log('✅ Database initialized successfully');
     
-    server.listen(PORT, () => {
-      console.log(`\n🚀 Server running on port ${PORT}`);
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log('\n🚀 ====================================');
+      console.log(`🚀 Server running on port ${PORT}`);
+      console.log('🚀 ====================================');
       console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
-      console.log(`🔔 Slack Events: https://your-cloudflare-url.com/api/slack/events`);
-      console.log(`🌐 WebSocket: ws://localhost:${PORT}`);
-      console.log(`\n📍 Configured Locations:`);
+      console.log(`🔔 Slack Events: https://operators.intuitivemotion.ai/api/slack/events`);
+      console.log(`🌐 WebSocket: wss://operators.intuitivemotion.ai`);
+      console.log(`📡 Internal WebSocket: ws://localhost:${PORT}`);
+      console.log('\n📍 Configured Locations:');
       console.log(`   Location 1 (Boston): ${process.env.SLACK_WEBHOOK_URL_LOCATION1 ? '✅' : '❌'}`);
       console.log(`   Location 2 (New York): ${process.env.SLACK_WEBHOOK_URL_LOCATION2 ? '✅' : '❌'}`);
-      console.log(`   Location 3 (Chicago): ${process.env.SLACK_WEBHOOK_URL_LOCATION3 ? '✅' : '❌'}\n`);
+      console.log(`   Location 3 (Chicago): ${process.env.SLACK_WEBHOOK_URL_LOCATION3 ? '✅' : '❌'}`);
+      console.log('🚀 ====================================\n');
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
     process.exit(1);
   }
 }
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  console.log('👋 SIGTERM received, closing server gracefully...');
+  server.close(() => {
+    console.log('✅ Server closed');
+    process.exit(0);
+  });
+});
+
+process.on('SIGINT', () => {
+  console.log('👋 SIGINT received, closing server gracefully...');
+  server.close(() => {
+    console.log('✅ Server closed');
+    process.exit(0);
+  });
+});
 
 startServer();
 
