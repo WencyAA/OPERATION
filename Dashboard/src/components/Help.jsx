@@ -1,25 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
-import {
-  Send,
-  Bot,
-  User,
-  MessageSquare,
-  Mail,
-  Phone,
-  Loader2,
-  History,
-  X,
-  RefreshCw,
-} from "lucide-react";
+import { Send, Bot, User, MessageSquare, Mail, Phone, Loader2, History, X, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { API_CONFIG, API_ENDPOINTS, buildUrl } from "../api";
 
@@ -28,7 +12,6 @@ export function Help({ location }) {
   const [inputMessage, setInputMessage] = useState("");
   const [ws, setWs] = useState(null);
   
-  // Create a unique clientId per location, stored in localStorage    
   const [clientId] = useState(() => {
     const storageKey = `clientId_${location}`;
     const stored = localStorage.getItem(storageKey);
@@ -47,25 +30,7 @@ export function Help({ location }) {
   const [historyMessages, setHistoryMessages] = useState([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const messagesEndRef = useRef(null);
-
-  const quickActions = [
-    {
-      label: "How to start robot?",
-      query: "How do I start the robot?",
-    },
-    {
-      label: "Drawer maintenance",
-      query: "How do I maintain the drawers?",
-    },
-    {
-      label: "Alert troubleshooting",
-      query: "What do the alerts mean?",
-    },
-    {
-      label: "System status",
-      query: "How can I check system status?",
-    },
-  ];
+  const reconnectTimeoutRef = useRef(null);
 
   const locationNames = {
     location1: "Boston Logan Airport",
@@ -73,23 +38,15 @@ export function Help({ location }) {
     location3: "Chicago O'Hare Airport"
   };
 
-  // Load chat history from backend
   const loadChatHistory = async () => {
     setIsLoadingHistory(true);
     try {
       console.log(`📥 Loading chat history for ${location} with clientId: ${clientId}`);
       
-      const url = buildUrl(API_ENDPOINTS.CHAT_MESSAGES, {
-        clientId,
-        location,
-        limit: 100
-      });
-      
+      const url = buildUrl(API_ENDPOINTS.CHAT_MESSAGES, { clientId, location, limit: 100 });
       const response = await fetch(url);
       
-      if (!response.ok) {
-        throw new Error('Failed to load chat history');
-      }
+      if (!response.ok) throw new Error('Failed to load chat history');
 
       const data = await response.json();
       console.log('📥 Received chat history:', data);
@@ -102,12 +59,9 @@ export function Help({ location }) {
           timestamp: new Date(msg.timestamp).toLocaleString(),
           rawTimestamp: msg.timestamp
         }));
-        
         setHistoryMessages(formattedMessages);
-        console.log(`✅ Loaded ${formattedMessages.length} messages for ${location} (${formattedMessages.filter(m => m.sender === 'user').length} user, ${formattedMessages.filter(m => m.sender === 'bot').length} bot)`);
       } else {
         setHistoryMessages([]);
-        console.log(`📭 No chat history found for ${location}`);
       }
     } catch (error) {
       console.error('Error loading chat history:', error);
@@ -118,93 +72,123 @@ export function Help({ location }) {
     }
   };
 
-  // Initialize chat with welcome message
   const initializeChat = () => {
     setMessages([{
       id: Date.now(),
       text: `Hello! I'm the Support Assistant for ${locationNames[location]}. How can I help you today?`,
       sender: "bot",
-      timestamp: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     }]);
   };
 
   // WebSocket connection
   useEffect(() => {
+    let websocket = null;
+    let pingInterval = null;
+
     const connectWebSocket = () => {
       console.log('🔌 Connecting to WebSocket:', API_CONFIG.WS_URL);
-      const websocket = new WebSocket(API_CONFIG.WS_URL);
       
-      websocket.onopen = () => {
-        console.log('✅ WebSocket connected');
-        setIsConnected(true);
-        setWs(websocket);
-      };
+      try {
+        websocket = new WebSocket(API_CONFIG.WS_URL);
+        
+        websocket.onopen = () => {
+          console.log('✅ WebSocket connected');
+          setIsConnected(true);
+          setWs(websocket);
+          
+          // Send registration message
+          websocket.send(JSON.stringify({
+            type: 'register',
+            clientId: clientId,
+            location: location
+          }));
+          
+          // Start ping interval
+          pingInterval = setInterval(() => {
+            if (websocket.readyState === WebSocket.OPEN) {
+              websocket.send(JSON.stringify({ type: 'ping' }));
+            }
+          }, 30000);
+        };
 
-      websocket.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          console.log('📨 Received WebSocket message:', data);
-          
-          // Only for this location
-          if (data.location && data.location !== location) {
-            console.log(`⏭️  Ignoring message from different location: ${data.location} (current: ${location})`);
-            return;
-          }
-          
-          // Only for this clientId or general messages
-          if (data.clientId && data.clientId !== clientId && data.clientId !== 'slack-support') {
-            console.log(`⏭️  Ignoring message for different client: ${data.clientId} (current: ${clientId})`);
-            return;
-          }
-          
-          if (data.type === 'message' || data.message) {
-            const newMessage = {
-              id: data.id || Date.now(),
-              text: data.message || data.text,
-              sender: data.sender || 'bot',
-              timestamp: new Date().toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              }),
-            };
+        websocket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            console.log('📨 Received WebSocket message:', data);
             
-            setMessages(prev => {
-              const exists = prev.some(m => m.id === newMessage.id);
-              if (exists) return prev;
-              return [...prev, newMessage];
-            });
+            // Ignore connection messages
+            if (data.type === 'connection') {
+              return;
+            }
+            
+            // Only process messages for this location
+            if (data.location && data.location !== location) {
+              console.log(`⏭️  Ignoring message from different location: ${data.location}`);
+              return;
+            }
+            
+            // Process message or text type
+            if ((data.type === 'message' || data.message) && data.from === 'slack') {
+              const newMessage = {
+                id: data.id || Date.now(),
+                text: data.message || data.text,
+                sender: 'bot',
+                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              };
+              
+              setMessages(prev => {
+                const exists = prev.some(m => m.id === newMessage.id);
+                if (exists) return prev;
+                return [...prev, newMessage];
+              });
+              
+              toast.success("New message from support team");
+            }
+          } catch (error) {
+            console.error('Error parsing WebSocket message:', error);
           }
-        } catch (error) {
-          console.error('Error parsing WebSocket message:', error);
-        }
-      };
+        };
 
-      websocket.onclose = () => {
-        console.log('❌ WebSocket disconnected');
-        setIsConnected(false);
-        setWs(null);
-        setTimeout(connectWebSocket, 3000);
-      };
+        websocket.onclose = (event) => {
+          console.log('❌ WebSocket disconnected:', event.code, event.reason);
+          setIsConnected(false);
+          setWs(null);
+          
+          if (pingInterval) {
+            clearInterval(pingInterval);
+            pingInterval = null;
+          }
+          
+          // Reconnect after 3 seconds
+          reconnectTimeoutRef.current = setTimeout(connectWebSocket, 3000);
+        };
 
-      websocket.onerror = (error) => {
-        console.error('WebSocket error:', error);
-        setIsConnected(false);
-      };
+        websocket.onerror = (error) => {
+          console.error('WebSocket error:', error);
+          setIsConnected(false);
+        };
+      } catch (error) {
+        console.error('Failed to create WebSocket:', error);
+        reconnectTimeoutRef.current = setTimeout(connectWebSocket, 3000);
+      }
     };
 
     connectWebSocket();
 
     return () => {
-      if (ws) {
-        ws.close();
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+      }
+      if (pingInterval) {
+        clearInterval(pingInterval);
+      }
+      if (websocket) {
+        websocket.close();
       }
     };
   }, [location, clientId]);
 
-  // If location changes, reinitialize chat
   useEffect(() => {
     console.log(`🔄 Location changed to ${location}, reinitializing chat`);
     initializeChat();
@@ -212,7 +196,6 @@ export function Help({ location }) {
     setHistoryMessages([]);
   }, [location]);
 
-  // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
@@ -225,10 +208,7 @@ export function Help({ location }) {
       id: Date.now(),
       text: messageText,
       sender: "user",
-      timestamp: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
 
     setMessages(prev => [...prev, newUserMessage]);
@@ -239,9 +219,7 @@ export function Help({ location }) {
       
       const response = await fetch(API_ENDPOINTS.CHAT_MESSAGES, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: messageText,
           clientId: clientId,
@@ -250,9 +228,7 @@ export function Help({ location }) {
         })
       });
 
-      if (!response.ok) {
-        throw new Error('Failed to send message');
-      }
+      if (!response.ok) throw new Error('Failed to send message');
 
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
@@ -271,10 +247,6 @@ export function Help({ location }) {
     }
   };
 
-  const handleQuickAction = (query) => {
-    setInputMessage(query);
-  };
-
   const handleViewHistory = async () => {
     setShowHistory(true);
     await loadChatHistory();
@@ -284,10 +256,7 @@ export function Help({ location }) {
     if (historyMessages.length > 0) {
       const formattedForChat = historyMessages.map(msg => ({
         ...msg,
-        timestamp: new Date(msg.rawTimestamp).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+        timestamp: new Date(msg.rawTimestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       }));
       setMessages(formattedForChat);
       setShowHistory(false);
@@ -303,23 +272,19 @@ export function Help({ location }) {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Left Side - Chat Box */}
           <Card className="h-[700px] flex flex-col">
             <CardHeader className="bg-blue-00 border-b">
               <CardTitle className="flex items-center gap-2 text-2xl">
                 <MessageSquare className="w-5 h-5" />
                 Live Support Chat
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleViewHistory}
-                  className="ml-auto text-lg"
-                >
+                <Button variant="outline" size="sm" onClick={handleViewHistory} className="ml-auto text-lg">
                   <History className="w-4 h-4 mr-2 text-2xl" />
                   View History
                 </Button>
-                <div className={`w-3 h-3 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} 
-                     title={isConnected ? 'Connected' : 'Disconnected'} />
+                <div 
+                  className={`w-3 h-3 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} 
+                  title={isConnected ? 'Connected' : 'Disconnected'} 
+                />
               </CardTitle>
               <p className="text-xl text-gray-600 mt-1">
                 Send messages directly to {locationNames[location]} support team via Slack
@@ -327,46 +292,22 @@ export function Help({ location }) {
               </p>
             </CardHeader>
             <CardContent className="flex-1 flex flex-col p-0 overflow-hidden"> 
-              {/* Messages Area */}
               <ScrollArea className="flex-1 h-0">  
                 <div className="space-y-4 p-4">
                   {messages.map((message) => (
-                    <div
-                      key={message.id}
-                      className={`flex gap-3 ${
-                        message.sender === "user"
-                          ? "flex-row-reverse"
-                          : ""
-                      }`}
-                    >
-                      <div
-                        className={`w-20 h-20 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          message.sender === "user"
-                            ? "bg-gray-600"
-                            : "bg-green-500"
-                        }`}
-                      >
-                        {message.sender === "user" ? (
-                          <User className="w-10 h-10 text-white" />
-                        ) : (
-                          <Bot className="w-10 h-10 text-white" />
-                        )}
+                    <div key={message.id} className={`flex gap-3 ${message.sender === "user" ? "flex-row-reverse" : ""}`}>
+                      <div className={`w-20 h-20 rounded-full flex items-center justify-center flex-shrink-0 ${
+                        message.sender === "user" ? "bg-gray-600" : "bg-green-500"
+                      }`}>
+                        {message.sender === "user" ? <User className="w-10 h-10 text-white" /> : <Bot className="w-10 h-10 text-white" />}
                       </div>
-                      <div
-                        className={`flex-1 ${message.sender === "user" ? "text-right" : ""}`}
-                      >
-                        <div
-                          className={`inline-block max-w-md p-3 rounded-lg text-xl ${
-                            message.sender === "user"
-                              ? "bg-gray-600 text-white"
-                              : "bg-gray-100 text-gray-900"
-                          }`}
-                        >
+                      <div className={`flex-1 ${message.sender === "user" ? "text-right" : ""}`}>
+                        <div className={`inline-block max-w-md p-3 rounded-lg text-xl ${
+                          message.sender === "user" ? "bg-gray-600 text-white" : "bg-gray-100 text-gray-900"
+                        }`}>
                           {message.text}
                         </div>
-                        <div className="text-ml text-gray-500 mt-1">
-                          {message.timestamp}
-                        </div>
+                        <div className="text-ml text-gray-500 mt-1">{message.timestamp}</div>
                       </div>
                     </div>
                   ))}
@@ -374,7 +315,6 @@ export function Help({ location }) {
                 </div>
               </ScrollArea>
 
-              {/* Input Area */}
               <div className="p-6 border-t bg-white">
                 <div className="flex gap-3">
                   <Input
@@ -384,10 +324,7 @@ export function Help({ location }) {
                     onKeyPress={(e) => e.key === "Enter" && handleSendMessage()}
                     className="flex-1 h-12 text-lg px-4 placeholder:text-xl"
                   />
-                  <Button
-                    onClick={handleSendMessage}
-                    className="bg-gray-600 hover:bg-gray-700 h-12 w-12"
-                  >
+                  <Button onClick={handleSendMessage} className="bg-gray-600 hover:bg-gray-700 h-12 w-12">
                     <Send className="w-5 h-5" />
                   </Button>
                 </div>
@@ -395,9 +332,7 @@ export function Help({ location }) {
             </CardContent>
           </Card>
 
-          {/* Right Side - Contact Information & History */}
           <div className="space-y-6">
-            {/* Contact Information Card */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-2xl">Contact Information - {locationNames[location]}</CardTitle>
@@ -413,7 +348,6 @@ export function Help({ location }) {
                       <p className="text-xl">support@intuitivemotion.com</p>
                     </div>
                   </div>
-
                   <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                     <div className="w-10 h-10 bg-gray-600 rounded-lg flex items-center justify-center flex-shrink-0">
                       <Phone className="w-5 h-5 text-white" />
@@ -431,7 +365,6 @@ export function Help({ location }) {
               </CardContent>
             </Card>
 
-            {/* Chat History Card */}
             {showHistory && (
               <Card className="max-h-[500px] flex flex-col">
                 <CardHeader className="border-b flex flex-row items-center justify-between py-4">
@@ -439,11 +372,7 @@ export function Help({ location }) {
                     <History className="w-5 h-5" />
                     Chat History ({locationNames[location]})
                   </CardTitle>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowHistory(false)}
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => setShowHistory(false)}>
                     <X className="w-4 h-4" />
                   </Button>
                 </CardHeader>
@@ -457,26 +386,18 @@ export function Help({ location }) {
                     ) : historyMessages.length > 0 ? (
                       <div className="space-y-3">
                         {historyMessages.map((message) => (
-                          <div
-                            key={message.id}
-                            className={`p-3 rounded-lg ${
-                              message.sender === "user"
-                                ? "bg-gray-100 ml-8"
-                                : "bg-blue-50 mr-8"
-                            }`}
-                          >
+                          <div key={message.id} className={`p-3 rounded-lg ${
+                            message.sender === "user" ? "bg-gray-100 ml-8" : "bg-blue-50 mr-8"
+                          }`}>
                             <div className="flex items-center gap-2 mb-1">
-                              {message.sender === "user" ? (
-                                <User className="w-4 h-4 text-gray-600" />
-                              ) : (
+                              {message.sender === "user" ? 
+                                <User className="w-4 h-4 text-gray-600" /> : 
                                 <Bot className="w-4 h-4 text-blue-600" />
-                              )}
+                              }
                               <span className="text-sm font-medium text-gray-700">
                                 {message.sender === "user" ? "You" : "Support"}
                               </span>
-                              <span className="text-xs text-gray-500 ml-auto">
-                                {message.timestamp}
-                              </span>
+                              <span className="text-xs text-gray-500 ml-auto">{message.timestamp}</span>
                             </div>
                             <p className="text-base text-gray-800">{message.text}</p>
                           </div>
@@ -492,11 +413,7 @@ export function Help({ location }) {
                   </ScrollArea>
                   {historyMessages.length > 0 && (
                     <div className="p-4 border-t bg-gray-50">
-                      <Button
-                        onClick={handleRestoreFromHistory}
-                        className="w-full"
-                        variant="outline"
-                      >
+                      <Button onClick={handleRestoreFromHistory} className="w-full" variant="outline">
                         <RefreshCw className="w-4 h-4 mr-2" />
                         Restore History to Chat
                       </Button>
