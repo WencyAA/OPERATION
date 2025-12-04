@@ -1,10 +1,14 @@
 import { useEffect, useState, useCallback } from 'react';
 
-export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
+export const useRosConnection = (rosBridgeUrl = null) => {
+  // Use environment variable if no URL provided
+  const rosUrl = rosBridgeUrl || 
+    import.meta.env.VITE_ROS_BRIDGE_URL || 
+    'ws://localhost:9090';
+  
   const [ros, setRos] = useState(null);
   const [connected, setConnected] = useState(false);
   
-  // Robot status data
   const [robotData, setRobotData] = useState({
     status: 'idle',
     battery: 100,
@@ -12,10 +16,8 @@ export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
     lastRunTime: null,
   });
 
-  // Drawer status data
   const [drawerData, setDrawerData] = useState({});
 
-  // Log helper
   const log = useCallback((message, data = null) => {
     const timestamp = new Date().toLocaleTimeString();
     if (data) {
@@ -25,21 +27,19 @@ export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
     }
   }, []);
 
-  // Initialize ROS connection
   useEffect(() => {
-    // Check if ROSLIB is loaded from CDN
     if (typeof window.ROSLIB === 'undefined') {
-      console.error('❌ ROSLIB not loaded. Make sure the CDN script is in index.html');
+      console.warn('⚠️  ROSLIB not loaded. ROS features will be disabled.');
       return;
     }
 
-    log(`Connecting to ROS Bridge at ${rosBridgeUrl}...`);
+    log(`Connecting to ROS Bridge at ${rosUrl}...`);
 
     let rosInstance;
     
     try {
       rosInstance = new window.ROSLIB.Ros({
-        url: rosBridgeUrl
+        url: rosUrl
       });
 
       rosInstance.on('connection', () => {
@@ -48,27 +48,27 @@ export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
       });
 
       rosInstance.on('error', (error) => {
-        console.error('❌ ROS connection error:', error);
+        console.warn('⚠️  ROS connection error (this is normal if ROS is not running):', error.message || error);
         setConnected(false);
       });
 
       rosInstance.on('close', () => {
-        log('⚠️  ROS connection closed, will retry in 5 seconds...');
+        log('⚠️  ROS connection closed, will retry in 10 seconds...');
         setConnected(false);
         
         setTimeout(() => {
           log('🔄 Attempting to reconnect...');
           try {
-            rosInstance.connect(rosBridgeUrl);
+            rosInstance.connect(rosUrl);
           } catch (error) {
-            console.error('Reconnection failed:', error);
+            console.warn('Reconnection failed:', error.message);
           }
-        }, 5000);
+        }, 10000); // Increased to 10 seconds to reduce spam
       });
 
       setRos(rosInstance);
     } catch (error) {
-      console.error('Failed to create ROS instance:', error);
+      console.warn('Failed to create ROS instance:', error);
     }
 
     return () => {
@@ -80,7 +80,7 @@ export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
         }
       }
     };
-  }, [rosBridgeUrl, log]);
+  }, [rosUrl, log]);
 
   // Subscribe to ROS topics when connected
   useEffect(() => {
@@ -88,7 +88,6 @@ export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
 
     log('📡 Subscribing to ROS topics...');
 
-    // DRAWER STATUS TOPIC
     const drawerStatusTopic = new window.ROSLIB.Topic({
       ros: ros,
       name: '/drawer_status',
@@ -126,7 +125,6 @@ export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
       }
     });
 
-    // PLACEMENT EVENT TOPIC
     const placementEventTopic = new window.ROSLIB.Topic({
       ros: ros,
       name: '/placement_event',
@@ -141,7 +139,6 @@ export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
       }
     });
 
-    // ROBOT STATUS TOPICS
     const robotStatusTopic = new window.ROSLIB.Topic({
       ros: ros,
       name: '/robot_status',
@@ -200,7 +197,6 @@ export const useRosConnection = (rosBridgeUrl = 'ws://localhost:9090') => {
     };
   }, [ros, connected, log]);
 
-  // ROBOT CONTROL FUNCTIONS
   const startRobot = useCallback(() => {
     if (!ros || !connected || typeof window.ROSLIB === 'undefined') {
       console.warn('Cannot start robot: not connected to ROS');
