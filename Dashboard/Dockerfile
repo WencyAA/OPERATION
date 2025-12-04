@@ -25,8 +25,8 @@ RUN npm install
 # Create backend directory
 RUN mkdir -p backend
 
-# Copy all application code
-COPY . .
+# Copy backend package.json first (if it exists)
+COPY backend/package*.json ./backend/ 2>/dev/null || :
 
 # Install backend dependencies if backend exists
 RUN if [ -f backend/package.json ]; then \
@@ -35,6 +35,9 @@ RUN if [ -f backend/package.json ]; then \
     else \
       echo "No backend found, skipping backend install"; \
     fi
+
+# Copy all application code
+COPY . .
 
 # Build frontend
 RUN npm run build
