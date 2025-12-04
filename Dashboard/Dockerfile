@@ -9,8 +9,9 @@ RUN apt-get update && apt-get install -y \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Verify installations
-RUN node --version && npm --version && ros2 pkg list | grep rosbridge
+# Verify installations (source ROS first for ros2 command)
+RUN node --version && npm --version
+RUN bash -c "source /opt/ros/humble/setup.bash && ros2 pkg list | grep rosbridge"
 
 # Set working directory
 WORKDIR /app
