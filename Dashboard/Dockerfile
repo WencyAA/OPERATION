@@ -1,15 +1,16 @@
 # Start from ROS2 Humble (includes Ubuntu 22.04 + ROS2)
 FROM ros:humble
 
-# Install Node.js 20
+# Install Node.js 20 and rosbridge
 RUN apt-get update && apt-get install -y \
     curl \
+    ros-humble-rosbridge-suite \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Verify installations
-RUN node --version && npm --version
+RUN node --version && npm --version && ros2 pkg list | grep rosbridge
 
 # Set working directory
 WORKDIR /app
@@ -20,18 +21,10 @@ COPY package*.json ./
 # Install frontend dependencies
 RUN npm install
 
-# Copy backend package.json if it exists
-# Create backend directory first
+# Create backend directory
 RUN mkdir -p backend
 
-# Copy backend package files (use shell to handle if file doesn't exist)
-RUN if [ -f ../backend/package.json ]; then \
-      echo "Backend package.json found"; \
-    else \
-      echo "No backend package.json, skipping"; \
-    fi
-
-# Copy all application code (this includes backend/)
+# Copy all application code
 COPY . .
 
 # Install backend dependencies if backend exists
@@ -42,7 +35,7 @@ RUN if [ -f backend/package.json ]; then \
       echo "No backend found, skipping backend install"; \
     fi
 
-# Build frontend (creates dist/ folder)
+# Build frontend
 RUN npm run build
 
 # Verify build output
@@ -56,7 +49,7 @@ RUN ls -la /app && \
     fi
 
 # Expose ports
-EXPOSE 3001 5173
+EXPOSE 3001 5173 9090
 
 # Copy entrypoint script
 COPY docker-entrypoint.sh /

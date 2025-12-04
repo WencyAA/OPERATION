@@ -20,8 +20,15 @@ services:
       - VITE_WS_URL=ws://localhost:3001
     
     volumes:
-      # Persist database and uploads (if backend exists)
+      # Persist database and uploads
       - ./backend/database.sqlite:/app/backend/database.sqlite
       - ./backend/uploads:/app/backend/uploads
+      
+      # Share ROS data with host (optional, if you have ROS running on host)
+      # - /var/run/dbus:/var/run/dbus
     
     restart: unless-stopped
+    
+    # Allow access to host's ROS topics if needed
+    ipc: host
+    privileged: true

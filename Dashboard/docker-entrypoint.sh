@@ -6,9 +6,18 @@ echo "🚀 Starting Dashboard container..."
 # Source ROS2 environment
 source /opt/ros/humble/setup.bash
 
-# Set ROS_DOMAIN_ID to match unloader
+# Set ROS_DOMAIN_ID
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
 echo "📡 ROS_DOMAIN_ID: $ROS_DOMAIN_ID"
+
+# Start rosbridge_server
+echo "🌉 Starting ROS Bridge Server on port 9090..."
+ros2 launch rosbridge_server rosbridge_websocket_launch.xml &
+ROSBRIDGE_PID=$!
+echo "✅ ROS Bridge started (PID: $ROSBRIDGE_PID)"
+
+# Wait for rosbridge to be ready
+sleep 3
 
 # Check if backend exists and start it
 if [ -d "/app/backend" ] && [ -f "/app/backend/server.js" ]; then
@@ -17,8 +26,6 @@ if [ -d "/app/backend" ] && [ -f "/app/backend/server.js" ]; then
   node server.js &
   BACKEND_PID=$!
   echo "✅ Backend started (PID: $BACKEND_PID)"
-  
-  # Wait for backend to be ready
   sleep 3
 else
   echo "⚠️  No backend found, skipping..."
@@ -37,28 +44,34 @@ echo "✅ Found dist folder, starting frontend..."
 # Start frontend with vite preview
 echo "🎨 Starting frontend on port 5173..."
 cd /app
-
-# Use vite preview to serve the built files
 npx vite preview --host 0.0.0.0 --port 5173 --strictPort &
 FRONTEND_PID=$!
 echo "✅ Frontend started (PID: $FRONTEND_PID)"
 
-# Wait a moment for server to start
 sleep 2
 
-# Test if server is responding
+# Test servers
 if curl -s http://localhost:5173 > /dev/null; then
   echo "✅ Frontend is responding"
 else
-  echo "⚠️  Frontend may not be responding yet (this is sometimes OK)"
+  echo "⚠️  Frontend may not be responding yet"
 fi
 
+if curl -s http://localhost:9090 > /dev/null; then
+  echo "✅ ROS Bridge is responding"
+else
+  echo "⚠️  ROS Bridge may not be responding yet"
+fi
+
+echo ""
 echo "🎉 Dashboard is ready!"
-echo "   Frontend: http://localhost:5173"
+echo "   Frontend:   http://localhost:5173"
+echo "   ROS Bridge: ws://localhost:9090"
 if [ -d "/app/backend" ]; then
-  echo "   Backend:  http://localhost:3001"
+  echo "   Backend:    http://localhost:3001"
 fi
+echo ""
 
-# Keep container running and forward signals
+# Keep container running
 wait -n
 exit $?
