@@ -57,10 +57,18 @@ else
   echo "⚠️  Frontend may not be responding yet"
 fi
 
-if curl -s http://localhost:9090 > /dev/null; then
-  echo "✅ ROS Bridge is responding"
+if curl -s http://localhost:9090 > /dev/null 2>&1; then
+  echo "✅ ROS Bridge is responding on port 9090"
 else
-  echo "⚠️  ROS Bridge may not be responding yet"
+  echo "⚠️  ROS Bridge may not be responding yet (waiting for startup...)"
+fi
+
+if [ -d "/app/backend" ]; then
+  if curl -s http://localhost:3001/api/health > /dev/null 2>&1; then
+    echo "✅ Backend is responding"
+  else
+    echo "⚠️  Backend may not be responding yet"
+  fi
 fi
 
 echo ""
@@ -72,6 +80,6 @@ if [ -d "/app/backend" ]; then
 fi
 echo ""
 
-# Keep container running
+# Keep container running and forward signals
 wait -n
 exit $?
