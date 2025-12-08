@@ -19,11 +19,13 @@ find_package(moveit_ros_planning REQUIRED)
 find_package(moveit_core REQUIRED)
 find_package(moveit_servo REQUIRED)
 find_package(ament_index_cpp REQUIRED)
-find_package(grasp_tracker REQUIRED)
-find_package(prompt_server REQUIRED)
+#find_package(grasp_tracker REQUIRED)
+#find_package(prompt_server REQUIRED)
 find_package(xarm_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(controller_manager_msgs REQUIRED)
+# 🆕 NEW: Add this line
+find_package(move_program_interfaces REQUIRED)
 
 # Create the executable
 add_executable(manipulation_bt_node
@@ -58,11 +60,13 @@ ament_target_dependencies(manipulation_bt_node
   std_srvs
   behaviortree_cpp_v3
   ament_index_cpp
-  grasp_tracker
-  prompt_server
+  #grasp_tracker
+  #prompt_server
   xarm_msgs
   controller_manager_msgs
   tf2_ros
+  # 🆕 NEW: Add this line
+  move_program_interfaces
 )
 
 # Install

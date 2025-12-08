@@ -3,8 +3,85 @@
 #include <moveit_msgs/msg/planning_scene.hpp>
 #include <moveit_msgs/msg/collision_object.hpp>
 #include <shape_msgs/msg/solid_primitive.hpp>
+#include <move_program_interfaces/msg/placement_event.hpp>  // 🆕 NEW: Include placement event message
 
 using moveit::planning_interface::MoveGroupInterface;
+
+// 🆕 NEW: Constructor - Initializes the DescendToBin object
+DescendToBin::DescendToBin(
+    const std::string& name,
+    const BT::NodeConfiguration& config,
+    const std::shared_ptr<BehaviorTreeContext>& bt_context)
+    : BT::StatefulActionNode(name, config)
+    , bt_context_(bt_context)
+    , node_(bt_context->node)
+    , logger_(node_->get_logger())
+    , move_group_(bt_context->move_group)
+    , planning_scene_pub_(bt_context->planning_scene_pub)
+    , tf_buffer_(bt_context->tf_buffer)
+{
+    loadObjectLabelsFromParams();
+    
+    // 🆕 NEW: Initialize the placement event publisher
+    placement_event_pub_ = node_->create_publisher<move_program_interfaces::msg::PlacementEvent>(
+        "/placement_event", 10);
+    RCLCPP_INFO(logger_, "[DescendToBin] Created placement_event publisher");
+}
+
+// 🆕 NEW: Helper function to map object class to drawer ID
+int DescendToBin::getBinIdForObject(const std::string& object_type) {
+    /**
+     * Map object types to drawer IDs
+     * This MUST match the mapping in drawer_manager.py!
+     * 
+     * Based on bin_positions.yaml configuration:
+     * 1: bin_front_left
+     * 2: bin_front_left_center
+     * 3: bin_front_right
+     * 4: bin_front_right_center
+     * 5: bin_back_left
+     * 6: bin_back_left_center
+     * 7: bin_back_center
+     * 8: bin_back_right
+     * 9: bin_back_right_center
+     */
+    static const std::map<std::string, int> object_to_drawer_id = {
+        {"small_plate", 7},        // bin_back_center
+        {"medium_plate", 6},       // bin_back_left_center
+        {"large_rectangle", 5},    // bin_back_left
+        {"bowl", 2},               // bin_front_left_center
+        {"large_round", 8}         // bin_back_right
+    };
+
+    auto it = object_to_drawer_id.find(object_type);
+    if (it != object_to_drawer_id.end()) {
+        return it->second;
+    }
+
+    RCLCPP_WARN(logger_, "[DescendToBin] Unknown object type: %s, defaulting to drawer 1", object_type.c_str());
+    return 1;  // Default to drawer 1 if unknown
+}
+
+// 🆕 NEW: Helper function to publish placement event
+void DescendToBin::publishPlacementEvent(const std::string& object_type, int drawer_id, bool success, const std::string& failure_reason) {
+    auto event_msg = move_program_interfaces::msg::PlacementEvent();
+    event_msg.header.stamp = node_->now();
+    event_msg.header.frame_id = "base_link";
+    event_msg.object_type = object_type;
+    event_msg.drawer_id = drawer_id;
+    event_msg.success = success;
+    event_msg.failure_reason = failure_reason;
+    
+    placement_event_pub_->publish(event_msg);
+    
+    if (success) {
+        RCLCPP_INFO(logger_, "✅ Published placement success: %s → drawer %d", 
+                    object_type.c_str(), drawer_id);
+    } else {
+        RCLCPP_WARN(logger_, "❌ Published placement failure: %s → drawer %d (reason: %s)", 
+                    object_type.c_str(), drawer_id, failure_reason.c_str());
+    }
+}
 
 void DescendToBin::loadObjectLabelsFromParams() {
   if (labels_loaded_) return;
@@ -26,6 +103,7 @@ void DescendToBin::loadObjectLabelsFromParams() {
 BT::NodeStatus DescendToBin::tick() {
   attach_detect_streak_ = 0;
   stop_requested_.store(false, std::memory_order_relaxed);
+  
   // If gripper service is available, ensure suction is OFF before descending
   if (!gripper_client_) {
     gripper_client_ = node_->create_client<std_srvs::srv::SetBool>("gripper_control");
@@ -103,36 +181,14 @@ BT::NodeStatus DescendToBin::tick() {
     RCLCPP_WARN(logger_, "[DescendToBin] Failed to publish shrunk bin walls: %s", e.what());
   }
 
-  /*
-  // Always remove any previously attached collision object at the start
-  try {
-    moveit_msgs::msg::PlanningScene ps;
-    ps.is_diff = true;
-    ps.robot_state.is_diff = true;
-
-    // 1) Detach from robot (remove from attached list)
-    moveit_msgs::msg::AttachedCollisionObject aco;
-    aco.link_name = "link_tcp";
-    aco.object.id = "attached_object";
-    aco.object.operation = aco.object.REMOVE;
-    ps.robot_state.attached_collision_objects = {aco};
-
-    // 2) Ensure it is also removed from the world (do not re-add)
-    moveit_msgs::msg::CollisionObject co_remove;
-    co_remove.id = "attached_object";
-    co_remove.header.frame_id = move_group_->getPlanningFrame();
-    co_remove.operation = co_remove.REMOVE;
-    ps.world.collision_objects = {co_remove};
-
-    planning_scene_pub_->publish(ps);
-    RCLCPP_INFO(logger_, "[DescendToBin] Removed any previous 'attached_object' from robot and world");
-  } catch (...) {}
-  */
-
   // Determine place_count from per-object array. Initialize/resize as needed.
   std::string object_class;
   (void)getInput("object_class", object_class);
   RCLCPP_INFO(logger_, "[DescendToBin] Object class: %s", object_class.c_str());
+  
+  // 🆕 NEW: Get drawer ID for this object type
+  int drawer_id = getBinIdForObject(object_class);
+  
   std::vector<int> place_counts;
   (void)getInput("place_counts", place_counts); // may be empty if not set yet
   // Ensure vector has an entry per known label
@@ -164,6 +220,8 @@ BT::NodeStatus DescendToBin::tick() {
   double fraction = move_group_->computeCartesianPath(waypoints, eef_step, jump_threshold, trajectory_msg);
   if (fraction <= 0.99) {
     RCLCPP_WARN(logger_, "[DescendToBin] Cartesian path incomplete (%.2f%%)", fraction * 100.0);
+    // 🆕 NEW: Publish failure event for incomplete path
+    publishPlacementEvent(object_class, drawer_id, false, "cartesian_path_incomplete");
   }
 
   // Time parameterize
@@ -174,6 +232,8 @@ BT::NodeStatus DescendToBin::tick() {
   const double acceleration_scaling = 0.8;
   if (!iptp.computeTimeStamps(robot_traj, velocity_scaling, acceleration_scaling)) {
     RCLCPP_ERROR(logger_, "[DescendToBin] Time parameterization failed.");
+    // 🆕 NEW: Publish failure event for time parameterization failure
+    publishPlacementEvent(object_class, drawer_id, false, "time_parameterization_failed");
     return BT::NodeStatus::FAILURE;
   }
 
@@ -192,8 +252,11 @@ BT::NodeStatus DescendToBin::tick() {
   if (plan.trajectory_.joint_trajectory.points.empty() || plan.trajectory_.joint_trajectory.joint_names.empty()) {
     RCLCPP_ERROR(logger_, "[DescendToBin] Plan has empty trajectory; skipping execute to avoid crash");
     exec_in_progress_.store(false, std::memory_order_relaxed);
+    // 🆕 NEW: Publish failure event for empty trajectory
+    publishPlacementEvent(object_class, drawer_id, false, "empty_trajectory");
     return BT::NodeStatus::FAILURE;
   }
+  
   auto exec_future = std::async(std::launch::async, [this, &plan]() {
     try {
       return move_group_->execute(plan);
@@ -227,6 +290,8 @@ BT::NodeStatus DescendToBin::tick() {
     }
     if ((node_->get_clock()->now() - start).seconds() > timeout_s) {
       RCLCPP_WARN(logger_, "[DescendToBin] Timeout waiting for execute to complete");
+      // 🆕 NEW: Publish failure event for timeout
+      publishPlacementEvent(object_class, drawer_id, false, "execution_timeout");
       break;
     }
   }
@@ -248,6 +313,8 @@ BT::NodeStatus DescendToBin::tick() {
     bool can_tf = tf_buffer_ && tf_buffer_->canTransform(base_frame, tcp_frame, tf2::TimePointZero, tf2::durationFromSec(0.25));
     if (!can_tf) {
       RCLCPP_ERROR(logger_, "[DescendToBin] TF unavailable for %s -> %s; not dropping.", base_frame.c_str(), tcp_frame.c_str());
+      // 🆕 NEW: Publish failure event for TF unavailable
+      publishPlacementEvent(object_class, drawer_id, false, "tf_unavailable");
       return BT::NodeStatus::FAILURE;
     }
     geometry_msgs::msg::TransformStamped tf_stamped;
@@ -255,11 +322,15 @@ BT::NodeStatus DescendToBin::tick() {
       tf_stamped = tf_buffer_->lookupTransform(base_frame, tcp_frame, tf2::TimePointZero, tf2::durationFromSec(0.25));
     } catch (const tf2::TransformException& ex) {
       RCLCPP_ERROR(logger_, "[DescendToBin] TF lookup failed: %s", ex.what());
+      // 🆕 NEW: Publish failure event for TF lookup failure
+      publishPlacementEvent(object_class, drawer_id, false, "tf_lookup_failed");
       return BT::NodeStatus::FAILURE;
     }
     double tcp_z = tf_stamped.transform.translation.z;
     if (tcp_z >= z_threshold_m) {
       RCLCPP_INFO(logger_, "[DescendToBin] TCP z=%.3f m >= %.2f m; not dropping.", tcp_z, z_threshold_m);
+      // 🆕 NEW: Publish failure event for TCP too high
+      publishPlacementEvent(object_class, drawer_id, false, "tcp_height_too_high");
       return BT::NodeStatus::FAILURE;
     }
 
@@ -269,6 +340,7 @@ BT::NodeStatus DescendToBin::tick() {
       auto fut = gripper_client_->async_send_request(req);
       (void)fut.wait_for(std::chrono::milliseconds(200));
     }
+    
     // Consider this a successful place; increment and publish place_counts
     {
       if (it_label != ordered_labels_.end() && idx < place_counts.size()) {
@@ -276,9 +348,14 @@ BT::NodeStatus DescendToBin::tick() {
         (void)setOutput("place_counts", place_counts);
         RCLCPP_INFO(logger_, "[DescendToBin] Incremented place_counts[%zu] for '%s' to %d",
                     idx, object_class.c_str(), place_counts[idx]);
+        
+        // 🆕 NEW: Publish success event (FT drop detected = successful placement)
+        publishPlacementEvent(object_class, drawer_id, true, "");
       } else {
         RCLCPP_WARN(logger_, "[DescendToBin] Skipping increment: unknown object_class '%s'",
                     object_class.c_str());
+        // 🆕 NEW: Publish failure event for unknown object class
+        publishPlacementEvent(object_class, drawer_id, false, "unknown_object_class");
       }
     }
     return BT::NodeStatus::SUCCESS;
@@ -292,6 +369,7 @@ BT::NodeStatus DescendToBin::tick() {
       auto fut = gripper_client_->async_send_request(req);
       (void)fut.wait_for(std::chrono::milliseconds(200));
     }
+    
     // Successful place; increment and publish place_counts
     {
       if (it_label != ordered_labels_.end() && idx < place_counts.size()) {
@@ -299,13 +377,19 @@ BT::NodeStatus DescendToBin::tick() {
         (void)setOutput("place_counts", place_counts);
         RCLCPP_INFO(logger_, "[DescendToBin] Incremented place_counts[%zu] for '%s' to %d",
                     idx, object_class.c_str(), place_counts[idx]);
+        
+        // 🆕 NEW: Publish success event
+        publishPlacementEvent(object_class, drawer_id, true, "");
       } else {
         RCLCPP_WARN(logger_, "[DescendToBin] Skipping increment: unknown object_class '%s'",
                     object_class.c_str());
+        // 🆕 NEW: Publish failure event for unknown object class
+        publishPlacementEvent(object_class, drawer_id, false, "unknown_object_class");
       }
     }
     return BT::NodeStatus::SUCCESS;
   }
+  
   RCLCPP_ERROR(logger_, "[DescendToBin] Execution failed: %d", exec_result.val);
   if (gripper_available_) {
     auto req = std::make_shared<std_srvs::srv::SetBool::Request>();
@@ -313,6 +397,10 @@ BT::NodeStatus DescendToBin::tick() {
     auto fut = gripper_client_->async_send_request(req);
     (void)fut.wait_for(std::chrono::milliseconds(200));
   }
+  
+  // 🆕 NEW: Publish failure event for execution failure
+  publishPlacementEvent(object_class, drawer_id, false, "execution_failed");
+  
   return BT::NodeStatus::FAILURE;
 }
 
