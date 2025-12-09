@@ -1,0 +1,6 @@
+Invoking command in '/ws/src/manipulation_bt/build/manipulation_bt': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake /ws/src/manipulation_bt -DCMAKE_INSTALL_PREFIX=/ws/src/manipulation_bt/install/manipulation_bt
+Invoked command in '/ws/src/manipulation_bt/build/manipulation_bt' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake /ws/src/manipulation_bt -DCMAKE_INSTALL_PREFIX=/ws/src/manipulation_bt/install/manipulation_bt
+Invoking command in '/ws/src/manipulation_bt/build/manipulation_bt': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /ws/src/manipulation_bt/build/manipulation_bt -- -j32 -l32
+Invoked command in '/ws/src/manipulation_bt/build/manipulation_bt' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /ws/src/manipulation_bt/build/manipulation_bt -- -j32 -l32
+Invoking command in '/ws/src/manipulation_bt/build/manipulation_bt': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --install /ws/src/manipulation_bt/build/manipulation_bt
+Invoked command in '/ws/src/manipulation_bt/build/manipulation_bt' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --install /ws/src/manipulation_bt/build/manipulation_bt

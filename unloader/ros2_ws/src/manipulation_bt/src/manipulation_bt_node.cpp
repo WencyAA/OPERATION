@@ -3,10 +3,10 @@
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include "manipulation_bt/move_to_pose_node.hpp"
 #include "manipulation_bt/move_to_initial_position_node.hpp"
-#include "manipulation_bt/request_grasps_node.hpp"
-#include "manipulation_bt/move_to_pre_pick_pose_node.hpp"
+//#include "manipulation_bt/request_grasps_node.hpp"
+//#include "manipulation_bt/move_to_pre_pick_pose_node.hpp"
 #include "manipulation_bt/initialize_moveit_node.hpp"
-#include "manipulation_bt/servo_pick_node.hpp"
+//#include "manipulation_bt/servo_pick_node.hpp"
 #include "manipulation_bt/clean_error_node.hpp"
 #include "manipulation_bt/retreat_node.hpp"
 #include "manipulation_bt/move_to_above_bin_pose_node.hpp"
@@ -54,17 +54,17 @@ int main(int argc, char ** argv)
           return std::make_unique<MoveToInitialPosition>(name, config, shared_node, shared_move_group);
       });
 
-  factory.registerBuilder<RequestGrasps>(
-      "RequestGrasps",
-      [&shared_node](const std::string& name, const BT::NodeConfiguration& config) {
-          return std::make_unique<RequestGrasps>(name, config, shared_node);
-      });
+  //factory.registerBuilder<RequestGrasps>(
+    //  "RequestGrasps",
+    //  [&shared_node](const std::string& name, const BT::NodeConfiguration& config) {
+    //      return std::make_unique<RequestGrasps>(name, config, shared_node);
+    //  });
 
-  factory.registerBuilder<MoveToPrePickPose>(
-      "MoveToPrePickPose",
-      [&shared_node, &shared_move_group](const std::string& name, const BT::NodeConfiguration& config) {
-          return std::make_unique<MoveToPrePickPose>(name, config, shared_node, shared_move_group);
-      });
+  //factory.registerBuilder<MoveToPrePickPose>(
+    //  "MoveToPrePickPose",
+      //[&shared_node, &shared_move_group](const std::string& name, const BT::NodeConfiguration& config) {
+        //  return std::make_unique<MoveToPrePickPose>(name, config, shared_node, shared_move_group);
+      //});
 
   factory.registerBuilder<InitializeMoveIt>(
       "InitializeMoveIt",
@@ -72,11 +72,11 @@ int main(int argc, char ** argv)
           return std::make_unique<InitializeMoveIt>(name, config, shared_node, shared_move_group);
       });
 
-  factory.registerBuilder<ServoPick>(
-      "ServoPick",
-      [&shared_node, &shared_move_group](const std::string& name, const BT::NodeConfiguration& config) {
-          return std::make_unique<ServoPick>(name, config, shared_node, shared_move_group);
-      });
+  //factory.registerBuilder<ServoPick>(
+    //  "ServoPick",
+      //[&shared_node, &shared_move_group](const std::string& name, const BT::NodeConfiguration& config) {
+        //  return std::make_unique<ServoPick>(name, config, shared_node, shared_move_group);
+      //});
 
   factory.registerBuilder<CleanError>(
       "CleanError",
@@ -96,10 +96,10 @@ int main(int argc, char ** argv)
           return std::make_unique<MoveToAboveBinPose>(name, config, shared_node, shared_move_group);
       });
 
-  factory.registerBuilder<DescendToBin>(
+ factory.registerBuilder<manipulation_bt::DescendToBin>(
       "DescendToBin",
       [&shared_node, &shared_move_group](const std::string& name, const BT::NodeConfiguration& config) {
-          return std::make_unique<DescendToBin>(name, config, shared_node, shared_move_group);
+          return std::make_unique<manipulation_bt::DescendToBin>(name, config, shared_node, shared_move_group);
       });
 
   // Load tree from file

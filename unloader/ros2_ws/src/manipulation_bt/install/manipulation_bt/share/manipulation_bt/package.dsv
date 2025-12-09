@@ -1,0 +1,8 @@
+source;share/manipulation_bt/hook/cmake_prefix_path.ps1
+source;share/manipulation_bt/hook/cmake_prefix_path.dsv
+source;share/manipulation_bt/hook/cmake_prefix_path.sh
+source;share/manipulation_bt/local_setup.bash
+source;share/manipulation_bt/local_setup.dsv
+source;share/manipulation_bt/local_setup.ps1
+source;share/manipulation_bt/local_setup.sh
+source;share/manipulation_bt/local_setup.zsh

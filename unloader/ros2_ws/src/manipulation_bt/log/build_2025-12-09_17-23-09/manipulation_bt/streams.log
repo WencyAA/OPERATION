@@ -1,0 +1,109 @@
+[0.005s] Invoking command in '/ws/src/manipulation_bt/build/manipulation_bt': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake /ws/src/manipulation_bt -DCMAKE_INSTALL_PREFIX=/ws/src/manipulation_bt/install/manipulation_bt
+[0.039s] -- The C compiler identification is GNU 11.4.0
+[0.068s] -- The CXX compiler identification is GNU 11.4.0
+[0.071s] -- Detecting C compiler ABI info
+[0.109s] -- Detecting C compiler ABI info - done
+[0.113s] -- Check for working C compiler: /usr/bin/cc - skipped
+[0.113s] -- Detecting C compile features
+[0.114s] -- Detecting C compile features - done
+[0.115s] -- Detecting CXX compiler ABI info
+[0.159s] -- Detecting CXX compiler ABI info - done
+[0.163s] -- Check for working CXX compiler: /usr/bin/c++ - skipped
+[0.163s] -- Detecting CXX compile features
+[0.163s] -- Detecting CXX compile features - done
+[0.166s] -- Found ament_cmake: 1.3.12 (/opt/ros/humble/share/ament_cmake/cmake)
+[0.245s] -- Found Python3: /usr/bin/python3 (found version "3.10.12") found components: Interpreter 
+[0.292s] -- Found rclcpp: 16.0.15 (/opt/ros/humble/share/rclcpp/cmake)
+[0.317s] -- Found rosidl_generator_c: 3.1.7 (/opt/ros/humble/share/rosidl_generator_c/cmake)
+[0.319s] -- Found rosidl_adapter: 3.1.7 (/opt/ros/humble/share/rosidl_adapter/cmake)
+[0.324s] -- Found rosidl_generator_cpp: 3.1.7 (/opt/ros/humble/share/rosidl_generator_cpp/cmake)
+[0.330s] -- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c
+[0.337s] -- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp
+[0.360s] -- Found rmw_implementation_cmake: 6.1.2 (/opt/ros/humble/share/rmw_implementation_cmake/cmake)
+[0.361s] -- Found rmw_fastrtps_cpp: 6.2.9 (/opt/ros/humble/share/rmw_fastrtps_cpp/cmake)
+[0.413s] -- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found version "3.0.2")  
+[0.427s] -- Found FastRTPS: /opt/ros/humble/include  
+[0.450s] -- Using RMW implementation 'rmw_fastrtps_cpp' as default
+[0.456s] -- Looking for pthread.h
+[0.500s] -- Looking for pthread.h - found
+[0.500s] -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+[0.544s] -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+[0.545s] -- Found Threads: TRUE  
+[0.582s] -- Found rclcpp_action: 16.0.15 (/opt/ros/humble/share/rclcpp_action/cmake)
+[0.601s] -- Found geometry_msgs: 4.9.0 (/opt/ros/humble/share/geometry_msgs/cmake)
+[0.607s] -- Found trajectory_msgs: 4.9.0 (/opt/ros/humble/share/trajectory_msgs/cmake)
+[0.616s] -- Found std_srvs: 4.9.0 (/opt/ros/humble/share/std_srvs/cmake)
+[0.621s] -- Found moveit_ros_planning_interface: 2.5.9 (/opt/ros/humble/share/moveit_ros_planning_interface/cmake)
+[0.633s] -- Found Boost: /usr/lib/x86_64-linux-gnu/cmake/Boost-1.74.0/BoostConfig.cmake (found version "1.74.0") found components: date_time filesystem program_options system thread 
+[0.694s] -- Found Boost: /usr/lib/x86_64-linux-gnu/cmake/Boost-1.74.0/BoostConfig.cmake (found version "1.74.0") found components: chrono date_time filesystem iostreams program_options regex serialization system thread 
+[0.725s] -- Found parameter_traits: 0.5.0 (/opt/ros/humble/share/parameter_traits/cmake)
+[0.732s] -- Found rclcpp_lifecycle: 16.0.15 (/opt/ros/humble/share/rclcpp_lifecycle/cmake)
+[0.744s] -- Found Boost: /usr/lib/x86_64-linux-gnu/cmake/Boost-1.74.0/BoostConfig.cmake (found version "1.74.0") found components: filesystem 
+[0.799s] -- library: /usr/lib/x86_64-linux-gnu/libcurl.so
+[0.816s] -- Found Eigen3: TRUE (found version "3.4.0") 
+[0.816s] -- Ensuring Eigen3 include directory is part of orocos-kdl CMake target
+[0.880s] -- Found Boost: /usr/lib/x86_64-linux-gnu/cmake/Boost-1.74.0/BoostConfig.cmake (found version "1.74.0") found components: system filesystem date_time program_options thread chrono 
+[0.896s] -- Found Boost: /usr/lib/x86_64-linux-gnu/cmake/Boost-1.74.0/BoostConfig.cmake (found version "1.74.0") found components: thread system filesystem regex date_time program_options 
+[0.907s] -- Found Boost: /usr/lib/x86_64-linux-gnu/cmake/Boost-1.74.0/BoostConfig.cmake (found version "1.74.0") found components: system filesystem date_time program_options thread 
+[0.916s] -- Found moveit_servo: 2.5.9 (/opt/ros/humble/share/moveit_servo/cmake)
+[0.951s] -- Found xarm_msgs: 0.0.0 (/ws/install/xarm_msgs/share/xarm_msgs/cmake)
+[0.958s] -- Found controller_manager_msgs: 2.52.2 (/opt/ros/humble/share/controller_manager_msgs/cmake)
+[0.964s] -- Found move_program_interfaces: 0.0.0 (/ws/install/move_program_interfaces/share/move_program_interfaces/cmake)
+[0.984s] -- Found ament_lint_auto: 0.12.14 (/opt/ros/humble/share/ament_lint_auto/cmake)
+[1.024s] -- Added test 'cppcheck' to perform static code analysis on C / C++ code
+[1.024s] -- Configured cppcheck include dirs: $<BUILD_INTERFACE:/ws/src/manipulation_bt/include>
+[1.024s] -- Configured cppcheck exclude dirs and/or files: 
+[1.024s] -- Added test 'flake8' to check Python code syntax and style conventions
+[1.025s] -- Added test 'lint_cmake' to check CMake code style
+[1.025s] -- Added test 'pep257' to check Python code against some of the docstring style conventions in PEP 257
+[1.027s] -- Added test 'uncrustify' to check C / C++ code style
+[1.027s] -- Configured uncrustify additional arguments: 
+[1.027s] -- Added test 'xmllint' to check XML markup files
+[1.028s] -- Configuring done
+[1.043s] -- Generating done
+[1.047s] -- Build files have been written to: /ws/src/manipulation_bt/build/manipulation_bt
+[1.054s] Invoked command in '/ws/src/manipulation_bt/build/manipulation_bt' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake /ws/src/manipulation_bt -DCMAKE_INSTALL_PREFIX=/ws/src/manipulation_bt/install/manipulation_bt
+[1.057s] Invoking command in '/ws/src/manipulation_bt/build/manipulation_bt': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /ws/src/manipulation_bt/build/manipulation_bt -- -j32 -l32
+[1.091s] [ 11%] [32mBuilding CXX object CMakeFiles/manipulation_bt_node.dir/src/manipulation_bt_node.cpp.o[0m
+[1.093s] [ 22%] [32mBuilding CXX object CMakeFiles/manipulation_bt_node.dir/src/move_to_pose_node.cpp.o[0m
+[1.093s] [ 44%] [32mBuilding CXX object CMakeFiles/manipulation_bt_node.dir/src/move_to_initial_position_node.cpp.o[0m
+[1.093s] [ 55%] [32mBuilding CXX object CMakeFiles/manipulation_bt_node.dir/src/initialize_moveit_node.cpp.o[0m
+[1.093s] [ 55%] [32mBuilding CXX object CMakeFiles/manipulation_bt_node.dir/src/clean_error_node.cpp.o[0m
+[1.094s] [ 66%] [32mBuilding CXX object CMakeFiles/manipulation_bt_node.dir/src/retreat_node.cpp.o[0m
+[1.094s] [ 88%] [32mBuilding CXX object CMakeFiles/manipulation_bt_node.dir/src/move_to_above_bin_pose_node.cpp.o[0m
+[1.094s] [ 88%] [32mBuilding CXX object CMakeFiles/manipulation_bt_node.dir/src/descend_to_bin_node.cpp.o[0m
+[4.225s] [01m[K/ws/src/manipulation_bt/src/move_to_above_bin_pose_node.cpp:[m[K In member function ‘[01m[Kvirtual BT::NodeStatus MoveToAboveBinPose::tick()[m[K’:
+[4.225s] [01m[K/ws/src/manipulation_bt/src/move_to_above_bin_pose_node.cpp:98:7:[m[K [01;35m[Kwarning: [m[Kvariable ‘[01m[Kplace_count[m[K’ set but not used [[01;35m[K-Wunused-but-set-variable[m[K]
+[4.225s]    98 |   int [01;35m[Kplace_count[m[K = 0;
+[4.225s]       |       [01;35m[K^~~~~~~~~~~[m[K
+[6.719s] [100%] [32m[1mLinking CXX executable manipulation_bt_node[0m
+[7.287s] [100%] Built target manipulation_bt_node
+[7.295s] Invoked command in '/ws/src/manipulation_bt/build/manipulation_bt' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /ws/src/manipulation_bt/build/manipulation_bt -- -j32 -l32
+[7.301s] Invoking command in '/ws/src/manipulation_bt/build/manipulation_bt': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --install /ws/src/manipulation_bt/build/manipulation_bt
+[7.305s] -- Install configuration: ""
+[7.306s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/lib/manipulation_bt/manipulation_bt_node
+[7.309s] -- Set runtime path of "/ws/src/manipulation_bt/install/manipulation_bt/lib/manipulation_bt/manipulation_bt_node" to ""
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/launch
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/launch/manipulation_bt.launch.py
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/behavior_trees
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/behavior_trees/pre-pick.xml
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/behavior_trees/initial.xml
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/behavior_trees/demo.xml
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/config
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/config/bin_positions.yaml
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/ament_index/resource_index/package_run_dependencies/manipulation_bt
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/ament_index/resource_index/parent_prefix_path/manipulation_bt
+[7.309s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/environment/ament_prefix_path.sh
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/environment/ament_prefix_path.dsv
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/environment/path.sh
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/environment/path.dsv
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/local_setup.bash
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/local_setup.sh
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/local_setup.zsh
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/local_setup.dsv
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/package.dsv
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/ament_index/resource_index/packages/manipulation_bt
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/cmake/manipulation_btConfig.cmake
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/cmake/manipulation_btConfig-version.cmake
+[7.310s] -- Installing: /ws/src/manipulation_bt/install/manipulation_bt/share/manipulation_bt/package.xml
+[7.311s] Invoked command in '/ws/src/manipulation_bt/build/manipulation_bt' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --install /ws/src/manipulation_bt/build/manipulation_bt

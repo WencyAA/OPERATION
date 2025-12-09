@@ -4,6 +4,10 @@
 #include <rclcpp/rclcpp.hpp>
 #include <behaviortree_cpp_v3/action_node.h>
 #include <moveit/move_group_interface/move_group_interface.h>
+#include <moveit/planning_scene_interface/planning_scene_interface.h>
+#include <moveit/robot_trajectory/robot_trajectory.h>
+#include <moveit/trajectory_processing/iterative_time_parameterization.h>
+#include <moveit_msgs/msg/planning_scene.hpp>
 #include <geometry_msgs/msg/pose.hpp>
 #include <geometry_msgs/msg/wrench_stamped.hpp>
 #include <std_srvs/srv/set_bool.hpp>
@@ -16,14 +20,10 @@
 #include <string>
 #include <set>
 #include <map>
-// 🆕 NEW: Add this include for PlacementEvent message
 #include <move_program_interfaces/msg/placement_event.hpp>
 
 namespace manipulation_bt
 {
-
-// Forward declaration of BehaviorTreeContext
-struct BehaviorTreeContext;
 
 class DescendToBin : public BT::StatefulActionNode
 {
@@ -31,7 +31,8 @@ public:
   DescendToBin(
     const std::string& name,
     const BT::NodeConfiguration& config,
-    const std::shared_ptr<BehaviorTreeContext>& bt_context);
+    std::shared_ptr<rclcpp::Node> node,
+    std::shared_ptr<moveit::planning_interface::MoveGroupInterface> move_group);
 
   static BT::PortsList providedPorts()
   {
@@ -45,19 +46,16 @@ public:
   }
 
   BT::NodeStatus onStart() override { return BT::NodeStatus::RUNNING; }
-  BT::NodeStatus onRunning() override { return tick(); }
+  BT::NodeStatus onRunning() override;
   void onHalted() override {}
 
-  BT::NodeStatus tick();
   void ftCallback(const geometry_msgs::msg::WrenchStamped::SharedPtr msg);
   void loadObjectLabelsFromParams();
 
 private:
-  // Existing private members
-  std::shared_ptr<BehaviorTreeContext> bt_context_;
-  rclcpp::Node::SharedPtr node_;
+  std::shared_ptr<rclcpp::Node> node_;
   rclcpp::Logger logger_;
-  moveit::planning_interface::MoveGroupInterface::SharedPtr move_group_;
+  std::shared_ptr<moveit::planning_interface::MoveGroupInterface> move_group_;
   rclcpp::Publisher<moveit_msgs::msg::PlanningScene>::SharedPtr planning_scene_pub_;
   rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr gripper_client_;
   std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
@@ -76,13 +74,13 @@ private:
   std::vector<std::string> ordered_labels_;
   bool labels_loaded_ = false;
 
-  // 🆕 NEW: Add these three lines for placement event functionality
   rclcpp::Publisher<move_program_interfaces::msg::PlacementEvent>::SharedPtr placement_event_pub_;
+  
   int getBinIdForObject(const std::string& object_type);
-  void publishPlacementEvent(const std::string& object_type, int drawer_id, bool success, const std::string& failure_reason);
+  void publishPlacementEvent(const std::string& object_type, int drawer_id, 
+                            bool success, const std::string& failure_reason);
 };
 
 }  // namespace manipulation_bt
 
 #endif  // MANIPULATION_BT__DESCEND_TO_BIN_NODE_HPP_
-

@@ -1,0 +1,11 @@
+[0.132s] WARNING:colcon.colcon_ros.prefix_path.ament:The path '/ws/install/move_program' in the environment variable AMENT_PREFIX_PATH doesn't exist
+[0.132s] WARNING:colcon.colcon_ros.prefix_path.catkin:The path '/ws/install/move_program' in the environment variable CMAKE_PREFIX_PATH doesn't exist
+Starting >>> manipulation_bt
+[0.152s] ERROR:colcon.colcon_cmake.task.cmake.build:Failed to find the following files:
+- /ws/install/grasp_tracker/share/grasp_tracker/package.sh
+Check that the following packages have been built:
+- grasp_tracker
+Failed   <<< manipulation_bt [0.00s, exited with code 1]
+
+Summary: 0 packages finished [0.13s]
+  1 package failed: manipulation_bt

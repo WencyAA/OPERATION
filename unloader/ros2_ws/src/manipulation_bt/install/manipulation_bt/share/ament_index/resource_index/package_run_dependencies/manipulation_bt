@@ -1,0 +1,1 @@
+rclcpp;rclcpp_action;std_msgs;geometry_msgs;trajectory_msgs;behaviortree_cpp_v3;moveit_ros_planning_interface;moveit_ros_planning;moveit_servo;std_srvs;xarm_msgs;tf2_ros;move_program_interfaces;rosidl_default_runtime;ament_lint_auto;ament_lint_common

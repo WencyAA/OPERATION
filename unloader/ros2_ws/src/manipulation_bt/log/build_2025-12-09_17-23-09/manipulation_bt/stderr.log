@@ -1,0 +1,4 @@
+[01m[K/ws/src/manipulation_bt/src/move_to_above_bin_pose_node.cpp:[m[K In member function ‘[01m[Kvirtual BT::NodeStatus MoveToAboveBinPose::tick()[m[K’:
+[01m[K/ws/src/manipulation_bt/src/move_to_above_bin_pose_node.cpp:98:7:[m[K [01;35m[Kwarning: [m[Kvariable ‘[01m[Kplace_count[m[K’ set but not used [[01;35m[K-Wunused-but-set-variable[m[K]
+   98 |   int [01;35m[Kplace_count[m[K = 0;
+      |       [01;35m[K^~~~~~~~~~~[m[K

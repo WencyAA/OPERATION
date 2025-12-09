@@ -1,0 +1,10 @@
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/uninstall.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/manipulation_bt_uninstall.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/manipulation_bt_node.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/test.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/edit_cache.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/rebuild_cache.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/list_install_components.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/install.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/install/local.dir
+/ws/src/manipulation_bt/build/manipulation_bt/CMakeFiles/install/strip.dir

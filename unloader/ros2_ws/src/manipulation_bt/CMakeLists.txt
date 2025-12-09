@@ -32,10 +32,10 @@ add_executable(manipulation_bt_node
   src/manipulation_bt_node.cpp
   src/move_to_pose_node.cpp
   src/move_to_initial_position_node.cpp
-  src/request_grasps_node.cpp
-  src/move_to_pre_pick_pose_node.cpp
+  #src/request_grasps_node.cpp
+  #src/move_to_pre_pick_pose_node.cpp
   src/initialize_moveit_node.cpp
-  src/servo_pick_node.cpp
+  #src/servo_pick_node.cpp
   src/clean_error_node.cpp
   src/retreat_node.cpp
   src/move_to_above_bin_pose_node.cpp
