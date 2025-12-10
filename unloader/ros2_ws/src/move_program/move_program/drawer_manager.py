@@ -42,9 +42,23 @@ class DrawerManager(Node):
                 'config', 'bin_positions.yaml'
             )
             with open(config_path) as f:
-                config = yaml.safe_load(f)
+                raw_config = yaml.safe_load(f)
 
             self.get_logger().info(f'✅ Loaded config from: {config_path}')
+            
+            # 🔧 FIX: Extract nested parameters
+            # The YAML has structure: manipulation_bt_node → ros__parameters → {objects, bins}
+            if 'manipulation_bt_node' in raw_config:
+                if 'ros__parameters' in raw_config['manipulation_bt_node']:
+                    config = raw_config['manipulation_bt_node']['ros__parameters']
+                else:
+                    config = raw_config['manipulation_bt_node']
+            else:
+                # Fallback: assume flat structure
+                config = raw_config
+            
+            self.get_logger().debug(f'📄 Config structure: {config.keys()}')
+            
         except Exception as e:
             self.get_logger().error(f'❌ Failed to load config: {e}')
             raise

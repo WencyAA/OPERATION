@@ -1,16 +1,12 @@
 manipulation_bt_node:
   ros__parameters:
     objects:
-      small_plate:
-        "bin_back_center"
-      medium_plate:
-        "bin_back_left_center"
-      large_rectangle:
-        "bin_back_left"
-      bowl:
-        "bin_front_left_center"
-      large_round:
-        "bin_back_right"
+      small_plate: "bin_back_center"
+      medium_plate: "bin_back_left_center"
+      large_rectangle: "bin_back_left"
+      bowl: "bin_front_left_center"
+      large_round: "bin_back_right"
+    
     bins:
       bin_front_left:
         x: -0.15
@@ -37,5 +33,5 @@ manipulation_bt_node:
         x: -0.53
         y: -0.55
       bin_back_right_center:
-        x: -0.53 
+        x: -0.53
         y: -0.27
