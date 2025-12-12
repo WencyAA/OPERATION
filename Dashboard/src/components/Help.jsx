@@ -165,7 +165,7 @@ export function Help({ location }) {
         };
 
         websocket.onerror = (error) => {
-          console.error('WebSocket error:', error);
+          console.error('WebSocket error:', error); 
           setIsConnected(false);
         };
       } catch (error) {

@@ -35,97 +35,111 @@ const dbGet = (db, sql, params = []) => {
 // POST /api/auth/login - Step 1: verify the password
 // ============================================
 router.post('/login', async (req, res) => {
-  const { username, password, companyCode } = req.body;
-  
-  if (!username || !password) {
-    return res.status(400).json({ error: 'Username and password are required' });
-  }
-
-  const db = getDatabase();
-  
-  try {
-    let user;
+    console.log('🔐 ==========================================');
+    console.log('🔐 LOGIN REQUEST RECEIVED');
+    console.log('  Username:', req.body.username);
+    console.log('  Has Password:', !!req.body.password);
+    console.log('  Company Code:', req.body.companyCode || 'NONE (Super Admin)');
+    console.log('🔐 ==========================================');
     
-    // super admin do not needcompanyCode
-    if (companyCode) {
-      // normal user need company's code
-      const company = await dbGet(db, 
-        'SELECT id, is_active FROM companies WHERE code = ?', 
-        [companyCode.toUpperCase()]
-      );
-      
-      if (!company) {
-        db.close();
-        return res.status(401).json({ error: 'Invalid company code' });
-      }
-      
-      if (!company.is_active) {
-        db.close();
-        return res.status(403).json({ error: 'This company account has been disabled' });
-      }
-      
-      user = await dbGet(db, 
-        `SELECT u.*, c.name as company_name, c.code as company_code 
-         FROM users u 
-         JOIN companies c ON u.company_id = c.id 
-         WHERE u.username = ? AND u.company_id = ? AND u.is_active = 1`,
-        [username, company.id]
-      );
-    } else {
-      // try login as super admin
-      user = await dbGet(db,
-        `SELECT u.*, c.name as company_name, c.code as company_code 
-         FROM users u 
-         JOIN companies c ON u.company_id = c.id 
-         WHERE u.username = ? AND u.role = 'super_admin' AND u.is_active = 1`,
-        [username]
-      );
-    }
-
-    if (!user) {
-      db.close();
-      return res.status(401).json({ error: 'Invalid username or password' });
-    }
-
-    const isValidPassword = await bcrypt.compare(password, user.password_hash);
+    const { username, password, companyCode } = req.body;
     
-    if (!isValidPassword) {
-      db.close();
-      return res.status(401).json({ error: 'Invalid username or password' });
+    if (!username || !password) {
+      console.log('❌ Missing credentials');
+      return res.status(400).json({ error: 'Username and password are required' });
     }
-
-    db.close();
-
   
-    if (!user.totp_secret) {
-      return res.status(200).json({
-        requiresMfaSetup: true,
+    const db = getDatabase();
+    
+    try {
+      let user;
+      
+      if (companyCode) {
+        console.log('👤 Looking for regular user with company code...');
+        const company = await dbGet(db, 
+          'SELECT id, is_active FROM companies WHERE code = ?', 
+          [companyCode.toUpperCase()]
+        );
+        
+        if (!company) {
+          console.log('❌ Company not found');
+          db.close();
+          return res.status(401).json({ error: 'Invalid company code' });
+        }
+        
+        if (!company.is_active) {
+          console.log('❌ Company is disabled');
+          db.close();
+          return res.status(403).json({ error: 'This company account has been disabled' });
+        }
+        
+        user = await dbGet(db, 
+          `SELECT u.*, c.name as company_name, c.code as company_code 
+           FROM users u 
+           JOIN companies c ON u.company_id = c.id 
+           WHERE u.username = ? AND u.company_id = ? AND u.is_active = 1`,
+          [username, company.id]
+        );
+      } else {
+        console.log('👑 Looking for super admin...');
+        user = await dbGet(db,
+          `SELECT u.*, c.name as company_name, c.code as company_code 
+           FROM users u 
+           JOIN companies c ON u.company_id = c.id 
+           WHERE u.username = ? AND u.role = 'super_admin' AND u.is_active = 1`,
+          [username]
+        );
+      }
+  
+      if (!user) {
+        console.log('❌ User not found in database');
+        db.close();
+        return res.status(401).json({ error: 'Invalid username or password' });
+      }
+  
+      console.log('✅ User found:', user.username, '- Role:', user.role);
+  
+      const isValidPassword = await bcrypt.compare(password, user.password_hash);
+      
+      if (!isValidPassword) {
+        console.log('❌ Invalid password');
+        db.close();
+        return res.status(401).json({ error: 'Invalid username or password' });
+      }
+  
+      console.log('✅ Password correct');
+      db.close();
+  
+      if (!user.totp_secret) {
+        console.log('🔐 MFA not set up - sending setup token');
+        return res.status(200).json({
+          requiresMfaSetup: true,
+          tempToken: jwt.sign(
+            { userId: user.id, step: 'mfa_setup' },
+            process.env.JWT_SECRET,
+            { expiresIn: '10m' }
+          ),
+          message: 'MFA setup required'
+        });
+      }
+  
+      console.log('🔐 MFA already set up - sending verify token');
+      res.json({
+        requiresMfa: true,
         tempToken: jwt.sign(
-          { userId: user.id, step: 'mfa_setup' },
+          { userId: user.id, step: 'mfa_verify' },
           process.env.JWT_SECRET,
-          { expiresIn: '10m' }
+          { expiresIn: '5m' }
         ),
-        message: 'MFA setup required'
+        message: 'Please enter your MFA code'
       });
+  
+    } catch (error) {
+      db.close();
+      console.error('❌ Login error:', error);
+      res.status(500).json({ error: 'Internal server error' });
     }
-
- 
-    res.json({
-      requiresMfa: true,
-      tempToken: jwt.sign(
-        { userId: user.id, step: 'mfa_verify' },
-        process.env.JWT_SECRET,
-        { expiresIn: '5m' }
-      ),
-      message: 'Please enter your MFA code'
-    });
-
-  } catch (error) {
-    db.close();
-    console.error('Login error:', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
+  });
 
 // ============================================
 // POST /api/auth/setup-mfa - TOTP QRcode

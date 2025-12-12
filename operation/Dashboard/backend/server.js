@@ -26,7 +26,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3002;
 expressWs(app); 
 
 // Trust proxy
@@ -57,15 +57,15 @@ const apiLimiter = rateLimit({
 
 // ✅ NEW: Strict rate limiter for authentication endpoints
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // 5 attempts
-  skipSuccessfulRequests: true, // Don't count successful requests
+  windowMs: 15 * 60 * 1000,
+  max: 100, // Changed from 5 to 100 for testing
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
     res.status(429).json({
       success: false,
-      error: 'Too many authentication attempts. Please try again in 15 minutes.'
+      error: 'Too many authentication attempts.'
     });
   }
 });
@@ -250,10 +250,10 @@ console.log('✅ WebSocket server initialized on /ws');
 // API Routes
 // ============================================
 
-// ✅ NEW: Authentication routes (with strict rate limiting)
-app.use('/api/auth', authLimiter, authRoutes);
 
-// ✅ NEW: Multi-tenant management routes
+app.use('/api/auth',authRoutes);
+
+
 app.use('/api/companies', companiesRoutes);
 app.use('/api/users', usersRoutes);
 

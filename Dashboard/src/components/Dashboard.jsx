@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { RobotMonitor } from "./RobotMonitor";
 import { RobotStatusPanel } from "./RobotStatusPanel";
 import { AlertPanel } from "./AlertPanel";
@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { useRosConnection } from "../hooks/useRosConnection";
 
 export function Dashboard() {
-  // Connect to ROS
   const { 
     connected, 
     robotData, 
@@ -21,30 +20,26 @@ export function Dashboard() {
   const [lastRunTime, setLastRunTime] = useState("14:30");
   const [selectedDrawer, setSelectedDrawer] = useState(null);
   
-  // Local drawer states (fallback when ROS not connected)
   const [localDrawerStates, setLocalDrawerStates] = useState({
-    1: "nothing",
-    2: "nothing",
-    3: "nothing",
-    4: "nothing",
-    5: "nothing",
-    6: "nothing",
-    7: "nothing",
-    8: "nothing",
+    1: "nothing", 2: "nothing", 3: "nothing", 4: "nothing",
+    5: "nothing", 6: "nothing", 7: "nothing", 8: "nothing",
   });
 
-  // Use ROS drawer data if connected, otherwise use local state
+  const [alerts, setAlerts] = useState([
+    { id: 1, drawer: 1, message: "Drawer 1 full", status: "issue", timestamp: "10:30" },
+    { id: 2, drawer: 7, message: "Drawer 7 missing", status: "issue", timestamp: "11:45" },
+  ]);
+
+  // Track which drawers have already triggered alerts
+  const alertedDrawersRef = useRef(new Set());
+
+  // Use ROS drawer data if connected
   const drawerStates = connected && Object.keys(drawerData).length > 0
     ? Object.keys(drawerData).reduce((acc, drawerId) => {
         acc[drawerId] = drawerData[drawerId].status;
         return acc;
       }, {})
     : localDrawerStates;
-
-  const [alerts, setAlerts] = useState([
-    { id: 1, drawer: 1, message: "Drawer 1 full", status: "issue", timestamp: "10:30" },
-    { id: 2, drawer: 7, message: "Drawer 7 missing", status: "issue", timestamp: "11:45" },
-  ]);
 
   // Sync robot state from ROS
   useEffect(() => {
@@ -56,16 +51,21 @@ export function Dashboard() {
     }
   }, [connected, robotData]);
 
-  // Auto-generate alerts when drawers become full (from ROS data)
+  // Auto-generate alerts when drawers become full (FIXED - no infinite loop)
   useEffect(() => {
     if (!connected || Object.keys(drawerData).length === 0) return;
 
     Object.entries(drawerData).forEach(([drawerId, drawer]) => {
       const drawerIdNum = parseInt(drawerId);
+      const alertKey = `${drawerIdNum}-${drawer.status}`;
 
-      // If drawer is full or near full
-      if (drawer.status === 'full' || drawer.fullnessPercent >= 80) {
-        // Check if we already have an alert for this drawer
+      // Only create alert if drawer is problematic AND we haven't alerted yet
+      const needsAlert = 
+        (drawer.status === 'full' || drawer.fullnessPercent >= 80) &&
+        !alertedDrawersRef.current.has(alertKey);
+
+      if (needsAlert) {
+        // Check if we already have an active alert for this drawer
         const existingAlert = alerts.find(
           a => a.drawer === drawerIdNum && a.status === 'issue'
         );
@@ -76,7 +76,7 @@ export function Dashboard() {
             : `Drawer ${drawerIdNum} is ${Math.round(drawer.fullnessPercent)}% full`;
 
           const newAlert = {
-            id: Date.now(),
+            id: Date.now() + drawerIdNum, // Unique ID
             drawer: drawerIdNum,
             message,
             status: 'issue',
@@ -84,11 +84,18 @@ export function Dashboard() {
           };
 
           setAlerts(prev => [...prev, newAlert]);
+          alertedDrawersRef.current.add(alertKey);
           toast.warning(`Alert: ${message}`);
         }
       }
+
+      // Clear alert tracking if drawer is back to OK
+      if (drawer.status === 'ok' && drawer.fullnessPercent < 80) {
+        alertedDrawersRef.current.delete(`${drawerIdNum}-full`);
+        alertedDrawersRef.current.delete(`${drawerIdNum}-near_full`);
+      }
     });
-  }, [drawerData, connected, alerts]);
+  }, [drawerData, connected]); // Removed 'alerts' from dependencies
 
   // Robot control handlers
   const handleStart = () => {
@@ -102,7 +109,6 @@ export function Dashboard() {
         toast.error("Failed to start robot");
       }
     } else {
-      // Fallback for testing without ROS
       setRobotState("running");
       const now = new Date();
       setLastRunTime(`${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`);
@@ -111,13 +117,9 @@ export function Dashboard() {
   };
 
   const handlePause = () => {
-    if (connected) {
-      if (pauseRobot()) {
-        setRobotState("paused");
-        toast.info("Robot paused via ROS");
-      } else {
-        toast.error("Failed to pause robot");
-      }
+    if (connected && pauseRobot()) {
+      setRobotState("paused");
+      toast.info("Robot paused via ROS");
     } else {
       setRobotState("paused");
       toast.info("Robot paused (simulation mode)");
@@ -125,13 +127,9 @@ export function Dashboard() {
   };
 
   const handleResume = () => {
-    if (connected) {
-      if (resumeRobot()) {
-        setRobotState("running");
-        toast.info("Robot resumed via ROS");
-      } else {
-        toast.error("Failed to resume robot");
-      }
+    if (connected && resumeRobot()) {
+      setRobotState("running");
+      toast.info("Robot resumed via ROS");
     } else {
       setRobotState("running");
       toast.info("Robot resumed (simulation mode)");
@@ -139,49 +137,56 @@ export function Dashboard() {
   };
 
   const handleStop = () => {
-    if (connected) {
-      if (stopRobot()) {
-        setRobotState("idle");
-        toast.error("Robot stopped via ROS");
-      } else {
-        toast.error("Failed to stop robot");
-      }
+    if (connected && stopRobot()) {
+      setRobotState("idle");
+      toast.error("Robot stopped via ROS");
     } else {
       setRobotState("idle");
       toast.error("Robot stopped (simulation mode)");
     }
   };
 
-  const handleComplete = () => {
-    setRobotState("completed");
-    toast.success("Task completed");
-    setTimeout(() => {
-      setRobotState("idle");
-    }, 2000);
-  };
-
   const handleResolveAlert = (alertId, drawerNumber) => {
-    const drawerState = drawerStates[drawerNumber];
-    
-    if (drawerState === "full" || drawerState === "miss") {
-      const issueType = drawerState === "full" ? "still full" : "still missing";
-      toast.warning(`Warning: Drawer ${drawerNumber} is ${issueType}!`, {
-        description: "Please fix the drawer issue before resolving the alert.",
-        duration: 4000,
-      });
-      return;
+    // Check actual ROS data if connected
+    if (connected && drawerData[drawerNumber]) {
+      const drawer = drawerData[drawerNumber];
+      
+      if (drawer.status === 'full' || drawer.fullnessPercent >= 80) {
+        const issueType = drawer.status === 'full' ? 'still full' : 'still near full';
+        toast.warning(`Warning: Drawer ${drawerNumber} is ${issueType}!`, {
+          description: "Please fix the drawer issue before resolving the alert.",
+          duration: 4000,
+        });
+        return;
+      }
+    } else {
+      // Fallback to local state when not connected
+      const drawerState = drawerStates[drawerNumber];
+      if (drawerState === "full" || drawerState === "miss") {
+        const issueType = drawerState === "full" ? "still full" : "still near full";
+        toast.warning(`Warning: Drawer ${drawerNumber} is ${issueType}!`, {
+          description: "Please fix the drawer issue before resolving the alert.",
+          duration: 4000,
+        });
+        return;
+      }
     }
     
+    // Resolve alert
     setAlerts(alerts.map(alert => 
       alert.id === alertId ? { ...alert, status: "resolved" } : alert
     ));
+    
+    // Clear from tracking
+    alertedDrawersRef.current.delete(`${drawerNumber}-full`);
+    alertedDrawersRef.current.delete(`${drawerNumber}-near_full`);
     
     toast.success(`Alert resolved for Drawer ${drawerNumber}`);
   };
 
   return (
     <div className="p-6 bg-blue-50 h-full">
-      {/* ROS Connection Status Indicator */}
+      {/* ROS Connection Status */}
       <div className="absolute top-4 right-4 z-50">
         <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium transition-all ${
           connected
@@ -225,12 +230,13 @@ export function Dashboard() {
               onSelectDrawer={setSelectedDrawer}
             />
             
-            {/* Drawer Status Buttons */}
+            {/* Drawer Status Grid */}
             <div className="bg-white rounded-lg shadow-sm p-3">
               <h3 className="mb-4 text-2xl">Drawer Status</h3>
               <div className="grid grid-cols-4 md:grid-cols-8 gap-3">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((drawerNum) => {
                   const drawer = drawerData[drawerNum];
+                  const status = drawerStates[drawerNum] || 'nothing';
                   
                   return (
                     <button
@@ -245,23 +251,29 @@ export function Dashboard() {
                       <div className="space-y-2">
                         <div className="text-xl text-gray-600">Drawer {drawerNum}</div>
                         <div className={`px-2 py-1 rounded text-xl ${
-                          drawerStates[drawerNum] === "full" 
+                          status === "full" 
                             ? "bg-red-100 text-red-700"
-                            : drawerStates[drawerNum] === "miss"
+                            : status === "miss"
                             ? "bg-yellow-100 text-yellow-700"
                             : "bg-gray-100 text-gray-600"
                         }`}>
-                          {drawerStates[drawerNum] === "full" && "Full"}
-                          {drawerStates[drawerNum] === "miss" && "Near Full"}
-                          {drawerStates[drawerNum] === "nothing" && "OK"}
+                          {status === "full" && "Full"}
+                          {status === "miss" && "Near Full"}
+                          {(status === "nothing" || status === "ok") && "OK"}
                         </div>
                         
-                        {/* Show item count if ROS connected */}
+                        {/* Show ROS data if available */}
                         {connected && drawer && (
                           <div className="text-xs text-gray-500">
-                            {drawer.itemCount}/{drawer.capacity} items
+                            {drawer.itemCount}/{drawer.capacity}
                             <br />
                             ({Math.round(drawer.fullnessPercent)}%)
+                            {drawer.objectType && (
+                              <>
+                                <br />
+                                {drawer.objectType}
+                              </>
+                            )}
                           </div>
                         )}
                       </div>

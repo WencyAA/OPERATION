@@ -7,13 +7,19 @@ import { createServer } from 'http';
 import rateLimit from 'express-rate-limit';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import expressWs from 'express-ws';
 
 dotenv.config();
 
+// Import routes
+import rosProxyRoutes from './routes/ros-proxy.js';
 import errorReportRoutes from './routes/errorReports.js';
 import chatRoutes from './routes/chat.js';
 import dashboardRoutes from './routes/dashboard.js';
 import slackEventsRoutes from './routes/slack-events.js';
+import authRoutes from './routes/auth.js';
+import companiesRoutes from './routes/companies.js';
+import usersRoutes from './routes/users.js';
 import { initDatabase } from './database/init.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -21,21 +27,21 @@ const __dirname = dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+expressWs(app); 
 
-// Trust proxy
 app.set('trust proxy', 1);
 
-// Create HTTP server
 const server = createServer(app);
 
-// WebSocket server on /ws path
 const wss = new WebSocketServer({ 
   server,
   path: '/ws'
 });
 
-// Rate limiting
-const limiter = rateLimit({
+// ============================================
+// Rate Limiting
+// ============================================
+const apiLimiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
   max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
   message: 'Too many requests from this IP, please try again later.',
@@ -44,13 +50,31 @@ const limiter = rateLimit({
   skip: (req) => req.path === '/api/health'
 });
 
-// CORS
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      success: false,
+      error: 'Too many authentication attempts.'
+    });
+  }
+});
+
+// ============================================
+// CORS Configuration - UPDATED for 127.0.0.1
+// ============================================
 app.use(cors({
   origin: function(origin, callback) {
     const allowedOrigins = [
       'https://operators.intuitivemotion.ai',
       'http://localhost:5173',
-      'http://localhost:3000'
+      'http://127.0.0.1:5173',  
+      'http://localhost:3000',
+      'http://127.0.0.1:3000'   
     ];
     if (!origin) return callback(null, true);
     if (allowedOrigins.indexOf(origin) !== -1) {
@@ -65,13 +89,11 @@ app.use(cors({
   exposedHeaders: ['Content-Length', 'Content-Type']
 }));
 
-// Security
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
   contentSecurityPolicy: false
 }));
 
-// Body parsing
 app.use(express.json({ 
   limit: '10mb',
   verify: (req, res, buf) => {
@@ -81,12 +103,13 @@ app.use(express.json({
   }
 }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-app.use('/api/', limiter);
 
-// Static files
+app.use('/api/', apiLimiter);
 app.use('/uploads', express.static(join(__dirname, 'uploads')));
 
-// WebSocket handling
+// ============================================
+// WebSocket Handling
+// ============================================
 const connectedClients = new Map();
 
 wss.on('connection', (ws, req) => {
@@ -116,20 +139,17 @@ wss.on('connection', (ws, req) => {
       const data = JSON.parse(message);
       console.log(`📨 WebSocket message from ${clientId}:`, data);
       
-      // Store client info
       if (data.location && data.clientId) {
         const clientInfo = connectedClients.get(clientId);
         if (clientInfo) {
           clientInfo.location = data.location;
           clientInfo.userClientId = data.clientId;
-          console.log(`📍 Client ${clientId} registered for location: ${data.location}, userClientId: ${data.clientId}`);
+          console.log(`📍 Client ${clientId} registered for location: ${data.location}`);
         }
       }
       
-      // Broadcast to matching clients
       connectedClients.forEach((clientInfo, id) => {
         if (clientInfo.ws.readyState === 1) {
-          // Send to clients in same location or all clients if no location specified
           if (!data.location || !clientInfo.location || clientInfo.location === data.location) {
             try {
               clientInfo.ws.send(JSON.stringify({
@@ -160,7 +180,6 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-// Heartbeat
 const heartbeatInterval = setInterval(() => {
   wss.clients.forEach((ws) => {
     if (ws.isAlive === false) {
@@ -175,20 +194,17 @@ wss.on('close', () => {
   clearInterval(heartbeatInterval);
 });
 
-// Make WebSocket available
 app.locals.wss = wss;
 app.locals.connectedClients = connectedClients;
 global.wss = wss;
 global.connectedClients = connectedClients;
 
-// Helper function to broadcast to specific location
 global.broadcastToLocation = (location, data) => {
   console.log(`📡 Broadcasting to location ${location}:`, data);
   let sentCount = 0;
   
   connectedClients.forEach((clientInfo, clientId) => {
     if (clientInfo.ws.readyState === 1) {
-      // Send to clients in matching location
       if (!clientInfo.location || clientInfo.location === location) {
         try {
           clientInfo.ws.send(JSON.stringify({
@@ -209,13 +225,21 @@ global.broadcastToLocation = (location, data) => {
 
 console.log('✅ WebSocket server initialized on /ws');
 
-// Routes
+// ============================================
+// API Routes
+// ============================================
+app.use('/api/auth', authLimiter, authRoutes);
+app.use('/api/companies', companiesRoutes);
+app.use('/api/users', usersRoutes);
 app.use('/api/slack', slackEventsRoutes);
 app.use('/api/error-reports', errorReportRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/ros', rosProxyRoutes);
 
-// Health check
+// ============================================
+// Health Check
+// ============================================
 app.get('/api/health', (req, res) => {
   res.json({ 
     status: 'OK', 
@@ -224,6 +248,7 @@ app.get('/api/health', (req, res) => {
     nodeEnv: process.env.NODE_ENV,
     connectedClients: connectedClients.size,
     websocket: 'Active on /ws',
+    authentication: 'Enabled',
     slack: {
       location1: !!process.env.SLACK_WEBHOOK_URL_LOCATION1 && !!process.env.SLACK_CHANNEL_ID_LOCATION1,
       location2: !!process.env.SLACK_WEBHOOK_URL_LOCATION2 && !!process.env.SLACK_CHANNEL_ID_LOCATION2,
@@ -233,56 +258,64 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Root endpoint
 app.get('/', (req, res) => {
   res.json({ 
     message: 'Backend API Server',
     websocket: 'Available at wss://operators.intuitivemotion.ai/ws',
     health: '/api/health',
+    auth: '/api/auth/login',
     status: 'running'
   });
 });
 
-// Error handling
+// ============================================
+// Error Handling
+// ============================================
 app.use((err, req, res, next) => {
   console.error('❌ Error:', err);
   const message = process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message;
   res.status(err.status || 500).json({ 
+    success: false,
     error: message,
     path: req.path,
     timestamp: new Date().toISOString()
   });
 });
 
-// 404 handler
 app.use('*', (req, res) => {
   res.status(404).json({ 
+    success: false,
     error: 'Route not found',
     path: req.originalUrl
   });
 });
 
-// Start server
+// ============================================
+// Start Server - ✅ FORCE IPv4
+// ============================================
 async function startServer() {
   try {
     await initDatabase();
     console.log('✅ Database initialized successfully');
     
-    server.listen(PORT, '0.0.0.0', () => {
+    // ✅ Listen on 127.0.0.1 instead of 0.0.0.0 to force IPv4
+    server.listen(PORT, '127.0.0.1', () => {
       console.log('\n🚀 ====================================');
       console.log(`🚀 Server running on port ${PORT}`);
+      console.log(`🚀 Listening on: 127.0.0.1:${PORT}`); // ✅ UPDATED
       console.log(`🚀 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log('🚀 ====================================');
-      console.log(`📊 Health: http://localhost:${PORT}/api/health`);
+      console.log(`📊 Health: http://127.0.0.1:${PORT}/api/health`); // ✅ UPDATED
+      console.log(`🔐 Auth: http://127.0.0.1:${PORT}/api/auth/login`); // ✅ UPDATED
       console.log(`🔔 Slack: https://operators.intuitivemotion.ai/api/slack/events`);
       console.log(`🌐 WebSocket: wss://operators.intuitivemotion.ai/ws`);
-      console.log(`📡 Internal: ws://localhost:${PORT}/ws`);
+      console.log(`📡 Internal: ws://127.0.0.1:${PORT}/ws`); // ✅ UPDATED
       console.log('\n📍 Slack Configuration:');
-      console.log(`   Location 1: ${process.env.SLACK_WEBHOOK_URL_LOCATION1 ? '✅' : '❌'} Channel: ${process.env.SLACK_CHANNEL_ID_LOCATION1 ? '✅' : '❌'}`);
-      console.log(`   Location 2: ${process.env.SLACK_WEBHOOK_URL_LOCATION2 ? '✅' : '❌'} Channel: ${process.env.SLACK_CHANNEL_ID_LOCATION2 ? '✅' : '❌'}`);
-      console.log(`   Location 3: ${process.env.SLACK_WEBHOOK_URL_LOCATION3 ? '✅' : '❌'} Channel: ${process.env.SLACK_CHANNEL_ID_LOCATION3 ? '✅' : '❌'}`);
+      console.log(`   Location 1: ${process.env.SLACK_WEBHOOK_URL_LOCATION1 ? '✅' : '❌'}`);
+      console.log(`   Location 2: ${process.env.SLACK_WEBHOOK_URL_LOCATION2 ? '✅' : '❌'}`);
+      console.log(`   Location 3: ${process.env.SLACK_WEBHOOK_URL_LOCATION3 ? '✅' : '❌'}`);
       console.log(`   Bot Token: ${process.env.SLACK_BOT_TOKEN ? '✅' : '❌'}`);
-  
+      console.log('\n🔐 Authentication System: ✅ ENABLED');
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
@@ -290,7 +323,6 @@ async function startServer() {
   }
 }
 
-// Graceful shutdown
 const shutdown = (signal) => {
   console.log(`\n👋 ${signal} received, closing server gracefully...`);
   wss.clients.forEach((client) => {

@@ -5,31 +5,23 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import logoPath from "../assets/logo.png";
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3002';
 
 export function Login({ onLogin }) {
-  // Animation state
   const [showLoginForm, setShowLoginForm] = useState(false);
   const [canClick, setCanClick] = useState(false);
-  
-  // Form fields
   const [companyCode, setCompanyCode] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
-  
-  // Login flow state
-  const [step, setStep] = useState('credentials'); // 'credentials' | 'mfa_setup' | 'mfa_verify'
+  const [step, setStep] = useState('credentials');
   const [tempToken, setTempToken] = useState("");
   const [qrCode, setQrCode] = useState("");
   const [secretKey, setSecretKey] = useState("");
-  
-  // UI state
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
-  // ✅ Keep animation effect
   useEffect(() => {
     const timer = setTimeout(() => setCanClick(true), 2000);
     return () => clearTimeout(timer);
@@ -39,7 +31,6 @@ export function Login({ onLogin }) {
     if (canClick) setShowLoginForm(true);
   };
 
-  // Step 1: Verify username/password
   const handleCredentialsSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -62,24 +53,25 @@ export function Login({ onLogin }) {
         throw new Error(data.error || 'Login failed');
       }
 
+      // Store temp token
       setTempToken(data.tempToken);
 
+      // Handle MFA setup or verification
       if (data.requiresMfaSetup) {
-        await setupMfa(data.tempToken);
+        // Call setupMfa directly
+        await handleMfaSetup(data.tempToken);
       } else if (data.requiresMfa) {
         setStep('mfa_verify');
+        setLoading(false);
       }
 
     } catch (err) {
       setError(err.message);
-    } finally {
       setLoading(false);
     }
   };
 
-  // Request MFA setup
-  const setupMfa = async (token) => {
-    setLoading(true);
+  const handleMfaSetup = async (token) => {
     try {
       const response = await fetch(`${API_BASE}/api/auth/setup-mfa`, {
         method: 'POST',
@@ -93,18 +85,18 @@ export function Login({ onLogin }) {
         throw new Error(data.error || 'MFA setup failed');
       }
 
+      // Update state to show QR code
       setQrCode(data.qrCode);
       setSecretKey(data.secret);
       setStep('mfa_setup');
+      setLoading(false);
 
     } catch (err) {
       setError(err.message);
-    } finally {
       setLoading(false);
     }
   };
 
-  // Verify MFA
   const handleMfaSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -151,9 +143,6 @@ export function Login({ onLogin }) {
     setError("");
   };
 
-  // ============================================
-  // ANIMATED STARTUP SCREEN (Your original animation)
-  // ============================================
   if (!showLoginForm) {
     return (
       <div className="h-screen w-full bg-gray-50 flex items-center justify-center p-8">
@@ -184,7 +173,7 @@ export function Login({ onLogin }) {
             transition={{ duration: 0.5 }}
             className="text-gray-900 text-center"
           >
-            <h1 className="text-4xl mb-2">Intuitive motion</h1>
+            <h1 className="text-4xl mb-2">Intuitive Motion</h1>
             <p className="text-xl text-gray-600">
               {canClick ? "Click to Login" : "Initializing..."}
             </p>
@@ -194,9 +183,6 @@ export function Login({ onLogin }) {
     );
   }
 
-  // ============================================
-  // LOGIN FORM
-  // ============================================
   return (
     <div className="h-screen w-full bg-gray-50 flex items-center justify-center p-8">
       <motion.div
@@ -209,7 +195,7 @@ export function Login({ onLogin }) {
             {/* Logo Header */}
             <div className="flex flex-col items-center mb-10">
               <div className="bg-gray-100 rounded-full p-8 mb-6 border-2 border-gray-200">
-                <img src={logoPath} alt="GREENOVA Logo" className="w-24 h-24" />
+                <img src={logoPath} alt="Logo" className="w-24 h-24" />
               </div>
               <h2 className="text-3xl text-gray-900">Intuitive Motion Login</h2>
               <p className="text-gray-600 mt-2 text-lg">Robot Management System</p>
@@ -222,9 +208,7 @@ export function Login({ onLogin }) {
               </div>
             )}
 
-            {/* ============================================ */}
             {/* Step 1: Username & Password */}
-            {/* ============================================ */}
             {step === 'credentials' && (
               <form onSubmit={handleCredentialsSubmit} className="space-y-6">
                 {/* Super Admin Toggle */}
@@ -268,6 +252,7 @@ export function Login({ onLogin }) {
                     placeholder="Enter your username"
                     required
                     disabled={loading}
+                    autoComplete="username"
                   />
                 </div>
 
@@ -282,6 +267,7 @@ export function Login({ onLogin }) {
                     placeholder="Enter your password"
                     required
                     disabled={loading}
+                    autoComplete="current-password"
                   />
                 </div>
 
@@ -295,9 +281,7 @@ export function Login({ onLogin }) {
               </form>
             )}
 
-            {/* ============================================ */}
             {/* Step 2a: MFA Setup */}
-            {/* ============================================ */}
             {step === 'mfa_setup' && (
               <div className="space-y-6">
                 <div className="text-center">
@@ -307,22 +291,31 @@ export function Login({ onLogin }) {
                   <p className="text-gray-600">
                     Scan the QR code with your authenticator app
                   </p>
+                  <p className="text-sm text-gray-500 mt-2">
+                    (Google Authenticator, Microsoft Authenticator, or Authy)
+                  </p>
                 </div>
 
                 {qrCode && (
-                  <div className="flex justify-center">
-                    <img src={qrCode} alt="QR Code" className="w-48 h-48" />
+                  <div className="flex justify-center bg-white p-4 rounded-lg">
+                    <img src={qrCode} alt="QR Code" className="w-64 h-64" />
                   </div>
                 )}
 
                 <div className="bg-gray-100 p-4 rounded-lg">
-                  <p className="text-sm text-gray-600 mb-2">Manual entry key:</p>
-                  <code className="text-sm font-mono break-all select-all">{secretKey}</code>
+                  <p className="text-sm text-gray-600 mb-2 font-semibold">
+                    Can't scan? Enter this key manually:
+                  </p>
+                  <code className="text-sm font-mono break-all select-all bg-white p-2 rounded block">
+                    {secretKey}
+                  </code>
                 </div>
 
                 <form onSubmit={handleMfaSubmit} className="space-y-4">
                   <div className="space-y-3">
-                    <Label htmlFor="mfaCode" className="text-lg">Verification Code</Label>
+                    <Label htmlFor="mfaCode" className="text-lg">
+                      Enter 6-Digit Verification Code
+                    </Label>
                     <Input
                       id="mfaCode"
                       type="text"
@@ -331,11 +324,12 @@ export function Login({ onLogin }) {
                       maxLength={6}
                       value={mfaCode}
                       onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                      className="h-14 text-lg px-6 border-2 focus:border-gray-900 rounded-lg text-center tracking-widest"
+                      className="h-14 text-2xl px-6 border-2 focus:border-gray-900 rounded-lg text-center tracking-widest font-mono"
                       placeholder="000000"
                       required
                       autoFocus
                       disabled={loading}
+                      autoComplete="off"
                     />
                   </div>
 
@@ -348,15 +342,16 @@ export function Login({ onLogin }) {
                   </button>
                 </form>
 
-                <button onClick={handleBack} className="w-full text-gray-600 hover:text-gray-900 transition-colors">
+                <button 
+                  onClick={handleBack} 
+                  className="w-full text-gray-600 hover:text-gray-900 transition-colors text-center py-2"
+                >
                   ← Back to login
                 </button>
               </div>
             )}
 
-            {/* ============================================ */}
             {/* Step 2b: MFA Verification */}
-            {/* ============================================ */}
             {step === 'mfa_verify' && (
               <div className="space-y-6">
                 <div className="text-center">
@@ -379,11 +374,12 @@ export function Login({ onLogin }) {
                       maxLength={6}
                       value={mfaCode}
                       onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                      className="h-14 text-lg px-6 border-2 focus:border-gray-900 rounded-lg text-center tracking-widest"
+                      className="h-14 text-2xl px-6 border-2 focus:border-gray-900 rounded-lg text-center tracking-widest font-mono"
                       placeholder="000000"
                       required
                       autoFocus
                       disabled={loading}
+                      autoComplete="off"
                     />
                   </div>
 
@@ -396,7 +392,10 @@ export function Login({ onLogin }) {
                   </button>
                 </form>
 
-                <button onClick={handleBack} className="w-full text-gray-600 hover:text-gray-900 transition-colors">
+                <button 
+                  onClick={handleBack} 
+                  className="w-full text-gray-600 hover:text-gray-900 transition-colors text-center py-2"
+                >
                   ← Back to login
                 </button>
               </div>
