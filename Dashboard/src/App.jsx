@@ -5,6 +5,7 @@ import { Settings } from "./components/Settings";
 import { Help } from "./components/Help";
 import { ReportError } from "./components/ReportError";
 import { Login } from "./components/Login";
+import { AdminPanel } from "./components/AdminPanel";
 import { Toaster } from "./components/ui/sonner";
 import { toast } from "sonner";
 
@@ -16,8 +17,8 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
 
-  // ✅ Check authentication on mount
   useEffect(() => {
     checkAuth();
   }, []);
@@ -45,6 +46,10 @@ export default function App() {
         if (data.valid) {
           setUser(data.user);
           setIsAuthenticated(true);
+        
+          if (data.user.role === 'super_admin' || data.user.role === 'company_admin') {
+            setShowAdminPanel(true);
+          }
         } else {
           handleLogout(false);
         }
@@ -62,6 +67,10 @@ export default function App() {
   const handleLogin = (userData, token) => {
     setUser(userData);
     setIsAuthenticated(true);
+  
+    if (userData.role === 'super_admin' || userData.role === 'company_admin') {
+      setShowAdminPanel(true);
+    }
     toast.success(`Welcome back, ${userData.displayName || userData.username}!`);
   };
 
@@ -86,13 +95,14 @@ export default function App() {
     setIsAuthenticated(false);
     setUser(null);
     setActiveTab("dashboard");
+    setShowAdminPanel(false);
     
     if (showToast) {
       toast.info("Logged out successfully");
     }
   };
 
-  // Show loading spinner while checking auth
+ 
   if (loading) {
     return (
       <div className="h-screen w-full bg-gray-50 flex items-center justify-center">
@@ -104,7 +114,7 @@ export default function App() {
     );
   }
 
-  // Show login if not authenticated
+
   if (!isAuthenticated) {
     return (
       <>
@@ -114,6 +124,27 @@ export default function App() {
     );
   }
 
+ 
+  const isAdmin = user.role === 'super_admin' || user.role === 'company_admin';
+
+  
+  if (isAdmin && showAdminPanel) {
+    return (
+      <>
+        <AdminPanel 
+          user={user} 
+          onLogout={() => handleLogout(true)}
+          onGoToDashboard={() => {
+            setShowAdminPanel(false); 
+            toast.info("Switched to Dashboard");
+          }}
+        />
+        <Toaster />
+      </>
+    );
+  }
+
+  
   const renderContent = () => {
     switch (activeTab) {
       case "dashboard":
@@ -123,7 +154,7 @@ export default function App() {
       case "report":
         return <ReportError location={currentLocation} />;
       case "settings":
-        return <Settings />;
+        return <Settings onLogout={() => handleLogout(true)} user={user} />;
       default:
         return <Dashboard location={currentLocation} />;
     }
@@ -137,6 +168,10 @@ export default function App() {
         currentLocation={currentLocation}
         onLocationChange={setCurrentLocation}
         onLogout={() => handleLogout(true)}
+        onGoToAdminPanel={isAdmin ? () => {
+          setShowAdminPanel(true); 
+          toast.info("Switched to Admin Panel");
+        } : undefined} 
         user={user}
       />
       <div className="flex-1 overflow-auto">
