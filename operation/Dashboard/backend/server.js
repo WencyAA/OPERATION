@@ -17,9 +17,9 @@ import errorReportRoutes from './routes/errorReports.js';
 import chatRoutes from './routes/chat.js';
 import dashboardRoutes from './routes/dashboard.js';
 import slackEventsRoutes from './routes/slack-events.js';
-import authRoutes from './routes/auth.js';           // ✅ NEW
-import companiesRoutes from './routes/companies.js'; // ✅ NEW
-import usersRoutes from './routes/users.js';         // ✅ NEW
+import authRoutes from './routes/auth.js';
+import companiesRoutes from './routes/companies.js';
+import usersRoutes from './routes/users.js';
 import { initDatabase } from './database/init.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,13 +29,10 @@ const app = express();
 const PORT = process.env.PORT || 3002;
 expressWs(app); 
 
-// Trust proxy
 app.set('trust proxy', 1);
 
-// Create HTTP server
 const server = createServer(app);
 
-// WebSocket server on /ws path
 const wss = new WebSocketServer({ 
   server,
   path: '/ws'
@@ -44,8 +41,6 @@ const wss = new WebSocketServer({
 // ============================================
 // Rate Limiting
 // ============================================
-
-// General API rate limiter
 const apiLimiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
   max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
@@ -55,10 +50,9 @@ const apiLimiter = rateLimit({
   skip: (req) => req.path === '/api/health'
 });
 
-// ✅ NEW: Strict rate limiter for authentication endpoints
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100, // Changed from 5 to 100 for testing
+  max: 100,
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
@@ -71,20 +65,22 @@ const authLimiter = rateLimit({
 });
 
 // ============================================
-// CORS Configuration
+// CORS Configuration - UPDATED for 127.0.0.1
 // ============================================
 app.use(cors({
   origin: function(origin, callback) {
     const allowedOrigins = [
       'https://operators.intuitivemotion.ai',
       'http://localhost:5173',
-      'http://localhost:3000'
+      'http://127.0.0.1:5173',  // ✅ ADDED
+      'http://localhost:3000',
+      'http://127.0.0.1:3000'   // ✅ ADDED
     ];
     if (!origin) return callback(null, true);
     if (allowedOrigins.indexOf(origin) !== -1) {
       callback(null, true);
     } else {
-      callback(null, true); // Allow all origins in development
+      callback(null, true);
     }
   },
   credentials: true,
@@ -93,17 +89,11 @@ app.use(cors({
   exposedHeaders: ['Content-Length', 'Content-Type']
 }));
 
-// ============================================
-// Security Middleware
-// ============================================
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
   contentSecurityPolicy: false
 }));
 
-// ============================================
-// Body Parsing
-// ============================================
 app.use(express.json({ 
   limit: '10mb',
   verify: (req, res, buf) => {
@@ -114,15 +104,7 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// ============================================
-// Apply Rate Limiting
-// ============================================
 app.use('/api/', apiLimiter);
-// Auth routes get stricter rate limiting (applied in auth.js)
-
-// ============================================
-// Static Files
-// ============================================
 app.use('/uploads', express.static(join(__dirname, 'uploads')));
 
 // ============================================
@@ -198,7 +180,6 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-// Heartbeat
 const heartbeatInterval = setInterval(() => {
   wss.clients.forEach((ws) => {
     if (ws.isAlive === false) {
@@ -213,13 +194,11 @@ wss.on('close', () => {
   clearInterval(heartbeatInterval);
 });
 
-// Make WebSocket available globally
 app.locals.wss = wss;
 app.locals.connectedClients = connectedClients;
 global.wss = wss;
 global.connectedClients = connectedClients;
 
-// Helper function to broadcast to specific location
 global.broadcastToLocation = (location, data) => {
   console.log(`📡 Broadcasting to location ${location}:`, data);
   let sentCount = 0;
@@ -249,15 +228,9 @@ console.log('✅ WebSocket server initialized on /ws');
 // ============================================
 // API Routes
 // ============================================
-
-
-app.use('/api/auth',authRoutes);
-
-
+app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/companies', companiesRoutes);
 app.use('/api/users', usersRoutes);
-
-// Existing routes
 app.use('/api/slack', slackEventsRoutes);
 app.use('/api/error-reports', errorReportRoutes);
 app.use('/api/chat', chatRoutes);
@@ -275,7 +248,7 @@ app.get('/api/health', (req, res) => {
     nodeEnv: process.env.NODE_ENV,
     connectedClients: connectedClients.size,
     websocket: 'Active on /ws',
-    authentication: 'Enabled', // ✅ NEW
+    authentication: 'Enabled',
     slack: {
       location1: !!process.env.SLACK_WEBHOOK_URL_LOCATION1 && !!process.env.SLACK_CHANNEL_ID_LOCATION1,
       location2: !!process.env.SLACK_WEBHOOK_URL_LOCATION2 && !!process.env.SLACK_CHANNEL_ID_LOCATION2,
@@ -285,7 +258,6 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Root endpoint
 app.get('/', (req, res) => {
   res.json({ 
     message: 'Backend API Server',
@@ -310,7 +282,6 @@ app.use((err, req, res, next) => {
   });
 });
 
-// 404 handler
 app.use('*', (req, res) => {
   res.status(404).json({ 
     success: false,
@@ -320,29 +291,31 @@ app.use('*', (req, res) => {
 });
 
 // ============================================
-// Start Server
+// Start Server - ✅ FORCE IPv4
 // ============================================
 async function startServer() {
   try {
     await initDatabase();
     console.log('✅ Database initialized successfully');
     
-    server.listen(PORT, '0.0.0.0', () => {
+    // ✅ Listen on 127.0.0.1 instead of 0.0.0.0 to force IPv4
+    server.listen(PORT, '127.0.0.1', () => {
       console.log('\n🚀 ====================================');
       console.log(`🚀 Server running on port ${PORT}`);
+      console.log(`🚀 Listening on: 127.0.0.1:${PORT}`); // ✅ UPDATED
       console.log(`🚀 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log('🚀 ====================================');
-      console.log(`📊 Health: http://localhost:${PORT}/api/health`);
-      console.log(`🔐 Auth: http://localhost:${PORT}/api/auth/login`); // ✅ NEW
+      console.log(`📊 Health: http://127.0.0.1:${PORT}/api/health`); // ✅ UPDATED
+      console.log(`🔐 Auth: http://127.0.0.1:${PORT}/api/auth/login`); // ✅ UPDATED
       console.log(`🔔 Slack: https://operators.intuitivemotion.ai/api/slack/events`);
       console.log(`🌐 WebSocket: wss://operators.intuitivemotion.ai/ws`);
-      console.log(`📡 Internal: ws://localhost:${PORT}/ws`);
+      console.log(`📡 Internal: ws://127.0.0.1:${PORT}/ws`); // ✅ UPDATED
       console.log('\n📍 Slack Configuration:');
       console.log(`   Location 1: ${process.env.SLACK_WEBHOOK_URL_LOCATION1 ? '✅' : '❌'}`);
       console.log(`   Location 2: ${process.env.SLACK_WEBHOOK_URL_LOCATION2 ? '✅' : '❌'}`);
       console.log(`   Location 3: ${process.env.SLACK_WEBHOOK_URL_LOCATION3 ? '✅' : '❌'}`);
       console.log(`   Bot Token: ${process.env.SLACK_BOT_TOKEN ? '✅' : '❌'}`);
-      console.log('\n🔐 Authentication System: ✅ ENABLED'); // ✅ NEW
+      console.log('\n🔐 Authentication System: ✅ ENABLED');
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
@@ -350,9 +323,6 @@ async function startServer() {
   }
 }
 
-// ============================================
-// Graceful Shutdown
-// ============================================
 const shutdown = (signal) => {
   console.log(`\n👋 ${signal} received, closing server gracefully...`);
   wss.clients.forEach((client) => {

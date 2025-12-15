@@ -8,7 +8,7 @@ import { Login } from "./components/Login";
 import { Toaster } from "./components/ui/sonner";
 import { toast } from "sonner";
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3002';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("dashboard");

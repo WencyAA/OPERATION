@@ -4,12 +4,12 @@ const isDevelopment = import.meta.env.MODE === 'development';
 
 export const API_CONFIG = {
   BASE_URL: isDevelopment 
-    ? 'http://localhost:3001'
+    ? 'http://localhost:3002'
     : (import.meta.env.VITE_API_URL || 'https://operators.intuitivemotion.ai'),
   
   // WebSocket URL - using /ws endpoint
   WS_URL: isDevelopment 
-    ? 'ws://localhost:3001/ws'
+    ? 'ws://localhost:3002/ws'
     : (import.meta.env.VITE_WS_URL || 'wss://operators.intuitivemotion.ai/ws'),
   
   TIMEOUT: 30000,

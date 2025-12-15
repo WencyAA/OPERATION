@@ -6,7 +6,7 @@ import { Label } from "./ui/label";
 import logoPath from "../assets/logo.png";
 
 // Force the correct URL - bypass any config
-const API_BASE = 'http://127.0.0.1:3001';
+const API_BASE = 'http://127.0.0.1:3002';
 
 export function Login({ onLogin }) {
   const [showLoginForm, setShowLoginForm] = useState(false);
@@ -90,7 +90,7 @@ export function Login({ onLogin }) {
 
     } catch (err) {
       if (err.message.includes('timeout')) {
-        setError('Server not responding. Please check if backend is running on port 3001.');
+        setError('Server not responding. Please check if backend is running on port 3002.');
       } else if (err.message.includes('Failed to fetch')) {
         setError('Cannot connect to server. Please check if backend is running.');
       } else {

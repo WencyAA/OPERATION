@@ -26,7 +26,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3002;
 expressWs(app); 
 
 app.set('trust proxy', 1);
@@ -72,9 +72,9 @@ app.use(cors({
     const allowedOrigins = [
       'https://operators.intuitivemotion.ai',
       'http://localhost:5173',
-      'http://127.0.0.1:5173',  
+      'http://127.0.0.1:5173',  // ✅ ADDED
       'http://localhost:3000',
-      'http://127.0.0.1:3000'   
+      'http://127.0.0.1:3000'   // ✅ ADDED
     ];
     if (!origin) return callback(null, true);
     if (allowedOrigins.indexOf(origin) !== -1) {

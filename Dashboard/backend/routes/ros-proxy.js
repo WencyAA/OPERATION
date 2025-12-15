@@ -15,7 +15,7 @@ function connectToROSBridge() {
   if (isConnecting) return;
   isConnecting = true;
 
-  const ROS_BRIDGE_URL = process.env.ROS_BRIDGE_URL || 'ws://localhost:9090';
+  const ROS_BRIDGE_URL = process.env.ROS_BRIDGE_URL || 'ws://localhost:9091';
   
   console.log(`🔌 Connecting to ROS Bridge at ${ROS_BRIDGE_URL}...`);
   

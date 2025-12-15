@@ -5,7 +5,8 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import logoPath from "../assets/logo.png";
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3002';
+// Force the correct URL - bypass any config
+const API_BASE = 'http://127.0.0.1:3002';
 
 export function Login({ onLogin }) {
   const [showLoginForm, setShowLoginForm] = useState(false);
@@ -31,21 +32,46 @@ export function Login({ onLogin }) {
     if (canClick) setShowLoginForm(true);
   };
 
+  // Helper function with timeout
+  const fetchWithTimeout = async (url, options = {}, timeout = 10000) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      return response;
+    } catch (error) {
+      clearTimeout(timeoutId);
+      if (error.name === 'AbortError') {
+        throw new Error('Request timeout - server not responding');
+      }
+      throw error;
+    }
+  };
+
   const handleCredentialsSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError("");
 
     try {
-      const response = await fetch(`${API_BASE}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          username, 
-          password,
-          companyCode: isSuperAdmin ? undefined : companyCode.toUpperCase()
-        })
-      });
+      const response = await fetchWithTimeout(
+        `${API_BASE}/api/auth/login`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            username, 
+            password,
+            companyCode: isSuperAdmin ? undefined : companyCode.toUpperCase()
+          })
+        },
+        10000 // 10 second timeout
+      );
 
       const data = await response.json();
 
@@ -53,12 +79,9 @@ export function Login({ onLogin }) {
         throw new Error(data.error || 'Login failed');
       }
 
-      // Store temp token
       setTempToken(data.tempToken);
 
-      // Handle MFA setup or verification
       if (data.requiresMfaSetup) {
-        // Call setupMfa directly
         await handleMfaSetup(data.tempToken);
       } else if (data.requiresMfa) {
         setStep('mfa_verify');
@@ -66,18 +89,28 @@ export function Login({ onLogin }) {
       }
 
     } catch (err) {
-      setError(err.message);
+      if (err.message.includes('timeout')) {
+        setError('Server not responding. Please check if backend is running on port 3002.');
+      } else if (err.message.includes('Failed to fetch')) {
+        setError('Cannot connect to server. Please check if backend is running.');
+      } else {
+        setError(err.message);
+      }
       setLoading(false);
     }
   };
 
   const handleMfaSetup = async (token) => {
     try {
-      const response = await fetch(`${API_BASE}/api/auth/setup-mfa`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tempToken: token })
-      });
+      const response = await fetchWithTimeout(
+        `${API_BASE}/api/auth/setup-mfa`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tempToken: token })
+        },
+        10000
+      );
 
       const data = await response.json();
 
@@ -85,7 +118,6 @@ export function Login({ onLogin }) {
         throw new Error(data.error || 'MFA setup failed');
       }
 
-      // Update state to show QR code
       setQrCode(data.qrCode);
       setSecretKey(data.secret);
       setStep('mfa_setup');
@@ -107,11 +139,15 @@ export function Login({ onLogin }) {
       : `${API_BASE}/api/auth/verify-mfa`;
 
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tempToken, code: mfaCode })
-      });
+      const response = await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tempToken, code: mfaCode })
+        },
+        10000
+      );
 
       const data = await response.json();
 
@@ -119,11 +155,9 @@ export function Login({ onLogin }) {
         throw new Error(data.error || 'MFA verification failed');
       }
 
-      // Store auth data
       localStorage.setItem('authToken', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
       
-      // Call parent callback
       onLogin(data.user, data.token);
 
     } catch (err) {
@@ -192,7 +226,6 @@ export function Login({ onLogin }) {
       >
         <Card className="w-full max-w-xl bg-white shadow-2xl border-2 border-gray-200">
           <div className="p-12">
-            {/* Logo Header */}
             <div className="flex flex-col items-center mb-10">
               <div className="bg-gray-100 rounded-full p-8 mb-6 border-2 border-gray-200">
                 <img src={logoPath} alt="Logo" className="w-24 h-24" />
@@ -201,17 +234,15 @@ export function Login({ onLogin }) {
               <p className="text-gray-600 mt-2 text-lg">Robot Management System</p>
             </div>
 
-            {/* Error Message */}
             {error && (
               <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-                {error}
+                <p className="font-semibold mb-1">Error:</p>
+                <p>{error}</p>
               </div>
             )}
 
-            {/* Step 1: Username & Password */}
             {step === 'credentials' && (
               <form onSubmit={handleCredentialsSubmit} className="space-y-6">
-                {/* Super Admin Toggle */}
                 <div className="flex items-center justify-center gap-2 mb-4">
                   <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-600">
                     <input
@@ -224,7 +255,6 @@ export function Login({ onLogin }) {
                   </label>
                 </div>
 
-                {/* Company Code - Only for non-super-admin */}
                 {!isSuperAdmin && (
                   <div className="space-y-3">
                     <Label htmlFor="companyCode" className="text-lg">Company Code</Label>
@@ -252,7 +282,6 @@ export function Login({ onLogin }) {
                     placeholder="Enter your username"
                     required
                     disabled={loading}
-                    autoComplete="username"
                   />
                 </div>
 
@@ -267,7 +296,6 @@ export function Login({ onLogin }) {
                     placeholder="Enter your password"
                     required
                     disabled={loading}
-                    autoComplete="current-password"
                   />
                 </div>
 
@@ -281,7 +309,6 @@ export function Login({ onLogin }) {
               </form>
             )}
 
-            {/* Step 2a: MFA Setup */}
             {step === 'mfa_setup' && (
               <div className="space-y-6">
                 <div className="text-center">
@@ -291,30 +318,33 @@ export function Login({ onLogin }) {
                   <p className="text-gray-600">
                     Scan the QR code with your authenticator app
                   </p>
-                  <p className="text-sm text-gray-500 mt-2">
-                    (Google Authenticator, Microsoft Authenticator, or Authy)
-                  </p>
                 </div>
 
-                {qrCode && (
+                {qrCode ? (
                   <div className="flex justify-center bg-white p-4 rounded-lg">
                     <img src={qrCode} alt="QR Code" className="w-64 h-64" />
                   </div>
+                ) : (
+                  <div className="flex justify-center p-8">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900"></div>
+                  </div>
                 )}
 
-                <div className="bg-gray-100 p-4 rounded-lg">
-                  <p className="text-sm text-gray-600 mb-2 font-semibold">
-                    Can't scan? Enter this key manually:
-                  </p>
-                  <code className="text-sm font-mono break-all select-all bg-white p-2 rounded block">
-                    {secretKey}
-                  </code>
-                </div>
+                {secretKey && (
+                  <div className="bg-gray-100 p-4 rounded-lg">
+                    <p className="text-sm text-gray-600 mb-2 font-semibold">
+                      Manual entry key:
+                    </p>
+                    <code className="text-sm font-mono break-all select-all bg-white p-2 rounded block">
+                      {secretKey}
+                    </code>
+                  </div>
+                )}
 
                 <form onSubmit={handleMfaSubmit} className="space-y-4">
                   <div className="space-y-3">
                     <Label htmlFor="mfaCode" className="text-lg">
-                      Enter 6-Digit Verification Code
+                      Enter 6-Digit Code
                     </Label>
                     <Input
                       id="mfaCode"
@@ -329,7 +359,6 @@ export function Login({ onLogin }) {
                       required
                       autoFocus
                       disabled={loading}
-                      autoComplete="off"
                     />
                   </div>
 
@@ -351,7 +380,6 @@ export function Login({ onLogin }) {
               </div>
             )}
 
-            {/* Step 2b: MFA Verification */}
             {step === 'mfa_verify' && (
               <div className="space-y-6">
                 <div className="text-center">
@@ -379,7 +407,6 @@ export function Login({ onLogin }) {
                       required
                       autoFocus
                       disabled={loading}
-                      autoComplete="off"
                     />
                   </div>
 
